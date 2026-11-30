@@ -90,6 +90,10 @@ class AvisosMaterialesView(ctk.CTkFrame):
         self._avisos = []
         self._materiales = []
         self._academias = []
+        self._avisos_cargados = False
+        self._materiales_cargados = False
+        self._filtro_avisos_after_id = None
+        self._filtro_materiales_after_id = None
 
         self._crear_panel_avisos()
         self._crear_panel_materiales()
@@ -266,7 +270,7 @@ class AvisosMaterialesView(ctk.CTkFrame):
             row=0, column=0, columnspan=3, padx=9, pady=(8, 4), sticky="ew"
         )
         self.entry_busqueda_avisos.bind(
-            "<KeyRelease>", lambda _evento: self._aplicar_filtros_avisos()
+            "<KeyRelease>", lambda _evento: self._programar_filtros_avisos()
         )
 
         self.entry_fecha_evento_filtro = ctk.CTkEntry(
@@ -278,7 +282,7 @@ class AvisosMaterialesView(ctk.CTkFrame):
         )
         self.entry_fecha_evento_filtro.grid(row=1, column=0, padx=(9, 4), pady=3, sticky="ew")
         self.entry_fecha_evento_filtro.bind(
-            "<KeyRelease>", lambda _evento: self._aplicar_filtros_avisos()
+            "<KeyRelease>", lambda _evento: self._programar_filtros_avisos()
         )
 
         self.btn_calendario_filtro_evento = ctk.CTkButton(
@@ -552,7 +556,7 @@ class AvisosMaterialesView(ctk.CTkFrame):
             row=0, column=0, columnspan=3, padx=9, pady=(8, 4), sticky="ew"
         )
         self.entry_busqueda_materiales.bind(
-            "<KeyRelease>", lambda _evento: self._aplicar_filtros_materiales()
+            "<KeyRelease>", lambda _evento: self._programar_filtros_materiales()
         )
 
         self.entry_fecha_publicacion_filtro = ctk.CTkEntry(
@@ -566,7 +570,7 @@ class AvisosMaterialesView(ctk.CTkFrame):
             row=1, column=0, padx=(9, 4), pady=3, sticky="ew"
         )
         self.entry_fecha_publicacion_filtro.bind(
-            "<KeyRelease>", lambda _evento: self._aplicar_filtros_materiales()
+            "<KeyRelease>", lambda _evento: self._programar_filtros_materiales()
         )
 
         self.btn_calendario_filtro_publicacion = ctk.CTkButton(
@@ -891,6 +895,43 @@ class AvisosMaterialesView(ctk.CTkFrame):
         self.combo_academia_filtro_materiales.set("Todas las categorías")
         self._aplicar_filtros_materiales()
 
+    def _programar_filtros_avisos(self):
+        """Agrupa las pulsaciones para no reconstruir la lista en cada tecla."""
+        if self._filtro_avisos_after_id is not None:
+            try:
+                self.after_cancel(self._filtro_avisos_after_id)
+            except Exception:
+                pass
+        self._filtro_avisos_after_id = self.after(
+            100, self._aplicar_filtros_avisos_programados
+        )
+
+    def _aplicar_filtros_avisos_programados(self):
+        self._filtro_avisos_after_id = None
+        try:
+            if self.winfo_exists():
+                self._aplicar_filtros_avisos()
+        except Exception:
+            pass
+
+    def _programar_filtros_materiales(self):
+        if self._filtro_materiales_after_id is not None:
+            try:
+                self.after_cancel(self._filtro_materiales_after_id)
+            except Exception:
+                pass
+        self._filtro_materiales_after_id = self.after(
+            100, self._aplicar_filtros_materiales_programados
+        )
+
+    def _aplicar_filtros_materiales_programados(self):
+        self._filtro_materiales_after_id = None
+        try:
+            if self.winfo_exists():
+                self._aplicar_filtros_materiales()
+        except Exception:
+            pass
+
     def _aplicar_filtros_avisos(self):
         if not hasattr(self, "combo_destinatario_filtro"):
             return
@@ -1214,6 +1255,8 @@ class AvisosMaterialesView(ctk.CTkFrame):
     # ==================================================================
     def mostrar_cargando(self):
         """Esqueletos para avisos y materiales mientras llegan los datos."""
+        if self._avisos_cargados and self._materiales_cargados:
+            return
         for contenedor, tono in (
             (self.container_lista_avisos, "verde"),
             (self.container_lista_materiales, "bronce"),
@@ -1223,12 +1266,20 @@ class AvisosMaterialesView(ctk.CTkFrame):
             SkeletonLista(contenedor, filas=3, tono=tono, compacto=True)
 
     def mostrar_avisos(self, lista):
-        self._avisos = list(lista or [])
+        nueva = list(lista or [])
+        if self._avisos_cargados and nueva == self._avisos:
+            return
+        self._avisos = nueva
+        self._avisos_cargados = True
         self._actualizar_opciones_filtro_avisos()
         self._aplicar_filtros_avisos()
 
     def mostrar_materiales(self, lista):
-        self._materiales = list(lista or [])
+        nueva = list(lista or [])
+        if self._materiales_cargados and nueva == self._materiales:
+            return
+        self._materiales = nueva
+        self._materiales_cargados = True
         self._actualizar_opciones_filtro_materiales()
         self._aplicar_filtros_materiales()
 

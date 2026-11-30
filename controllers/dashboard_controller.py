@@ -1,13 +1,6 @@
 from tkinter import messagebox
+
 from models.dashboard_model import DashboardModel
-from views.convocatorias_view import ConvocatoriasView
-from views.avisos_materiales_view import AvisosMaterialesView
-from views.asistencia_view import AsistenciaView
-from views.insertar_usuarios_view import UsuariosView
-from controllers.convocatorias_controller import ConvocatoriasController
-from controllers.avisos_materiales_controller import AvisosMaterialesController
-from controllers.asistencia_controller import AsistenciaController
-from controllers.insertar_usuarios_controller import UsuariosController
 
 
 class DashboardController:
@@ -35,38 +28,25 @@ class DashboardController:
         nombre_usr = f"{self.usuario.get('nombre', '')}".strip()
         self.view.actualizar_usuario_header(nombre_usr, self.rol)
 
+        # Los módulos se crean en la primera navegación para que el panel
+        # principal aparezca sin construir cuatro pantallas completas.
+        self.vista_convocatorias = None
+        self.vista_avisos_mat = None
+        self.vista_asistencia = None
+        self.vista_usuarios = None
+        self.controller_convocatorias = None
+        self.controller_avisos_mat = None
+        self.controller_asistencia = None
+        self.controller_usuarios = None
+        self._panel_after_id = None
+
         # Cargar datos iniciales del Panel Principal
         self.cargar_datos_panel_principal()
 
-        # Instanciar vistas secundarias (Submódulos)
-        self.vista_convocatorias = ConvocatoriasView(self.view.main_container)
-        self.vista_avisos_mat = AvisosMaterialesView(self.view.main_container)
-        self.vista_asistencia = AsistenciaView(self.view.main_container)
-        self.vista_usuarios = UsuariosView(self.view.main_container)
-
-        # Instanciar controladores de cada submódulo
-        self.controller_convocatorias = ConvocatoriasController(
-            self.vista_convocatorias,
-            es_admin=self.es_administrador
-        )
-        self.controller_avisos_mat = AvisosMaterialesController(
-            self.vista_avisos_mat,
-            self.usuario.get('id_usuario', 1),
-            es_admin=self.es_administrador
-        )
-        self.controller_asistencia = AsistenciaController(self.vista_asistencia)
-        self.controller_usuarios = UsuariosController(
-            self.vista_usuarios,
-            es_admin=self.es_administrador,
-            id_usuario_actual=self.usuario.get('id_usuario'),
-            usuario_actual=self.usuario.get('usuario')
-        )
-
-        # Aplicar restricciones en la barra lateral y en las subvistas según el rol real
+        # Aplicar restricciones en la barra lateral según el rol real.
         self.view.aplicar_restricciones_sidebar(
             self.rol, es_jefe=self.es_administrador
         )
-        self.ajustar_subvistas_segun_rol()
 
         # Enlazar eventos de los botones de la barra lateral
         self.view.btn_nav_dashboard.configure(command=self.mostrar_dashboard)
@@ -86,8 +66,8 @@ class DashboardController:
         return self.id_rol == 3 or str(self.rol).strip().lower() == "docente"
 
     def ajustar_subvistas_segun_rol(self):
-        """Oculta paneles de creación/edición en los módulos únicamente si el rol es Docente."""
-        if self.es_docente():
+        """Aplica restricciones a los módulos que ya hayan sido creados."""
+        if self.vista_convocatorias is not None and self.es_docente():
             # Ocultar formulario de creación en Convocatorias y expandir la lista
             if hasattr(self.vista_convocatorias, "frame_form"):
                 self.vista_convocatorias.frame_form.grid_forget()
@@ -95,22 +75,82 @@ class DashboardController:
                     row=0, column=0, columnspan=2, sticky="nsew"
                 )
 
+        if self.vista_avisos_mat is not None:
             # En Avisos y Materiales se ocultan los formularios y botones de alta,
             # conservando las dos columnas de consulta.
             if hasattr(self.vista_avisos_mat, "configurar_modo_lectura"):
-                self.vista_avisos_mat.configurar_modo_lectura(True)
-            elif hasattr(self.vista_avisos_mat, "frame_formularios"):
+                self.vista_avisos_mat.configurar_modo_lectura(self.es_docente())
+            elif self.es_docente() and hasattr(self.vista_avisos_mat, "frame_formularios"):
                 self.vista_avisos_mat.frame_formularios.grid_forget()
-        else:
-            if hasattr(self.vista_avisos_mat, "configurar_modo_lectura"):
-                self.vista_avisos_mat.configurar_modo_lectura(False)
+
+    def _crear_modulo_convocatorias(self):
+        if self.vista_convocatorias is not None:
+            return
+
+        from controllers.convocatorias_controller import ConvocatoriasController
+        from views.convocatorias_view import ConvocatoriasView
+
+        self.vista_convocatorias = ConvocatoriasView(self.view.main_container)
+        self.controller_convocatorias = ConvocatoriasController(
+            self.vista_convocatorias,
+            es_admin=self.es_administrador,
+        )
+        self.ajustar_subvistas_segun_rol()
+
+    def _crear_modulo_avisos_materiales(self):
+        if self.vista_avisos_mat is not None:
+            return
+
+        from controllers.avisos_materiales_controller import AvisosMaterialesController
+        from views.avisos_materiales_view import AvisosMaterialesView
+
+        self.vista_avisos_mat = AvisosMaterialesView(self.view.main_container)
+        self.controller_avisos_mat = AvisosMaterialesController(
+            self.vista_avisos_mat,
+            self.usuario.get('id_usuario', 1),
+            es_admin=self.es_administrador,
+        )
+        self.ajustar_subvistas_segun_rol()
+
+    def _crear_modulo_asistencia(self):
+        if self.vista_asistencia is not None:
+            return
+
+        from controllers.asistencia_controller import AsistenciaController
+        from views.asistencia_view import AsistenciaView
+
+        self.vista_asistencia = AsistenciaView(self.view.main_container)
+        self.controller_asistencia = AsistenciaController(self.vista_asistencia)
+
+    def _crear_modulo_usuarios(self):
+        if self.vista_usuarios is not None:
+            return
+
+        from controllers.insertar_usuarios_controller import UsuariosController
+        from views.insertar_usuarios_view import UsuariosView
+
+        self.vista_usuarios = UsuariosView(self.view.main_container)
+        self.controller_usuarios = UsuariosController(
+            self.vista_usuarios,
+            es_admin=self.es_administrador,
+            id_usuario_actual=self.usuario.get('id_usuario'),
+            usuario_actual=self.usuario.get('usuario'),
+        )
 
     def cargar_datos_panel_principal(self):
         """Dibuja los esqueletos y actualiza el panel al siguiente ciclo."""
+        if self._panel_after_id is not None:
+            try:
+                self.view.after_cancel(self._panel_after_id)
+            except Exception:
+                pass
+            self._panel_after_id = None
+
         self.view.mostrar_cargando_panel()
-        self.view.after(90, self._cargar_datos_panel_principal)
+        self._panel_after_id = self.view.after(50, self._cargar_datos_panel_principal)
 
     def _cargar_datos_panel_principal(self):
+        self._panel_after_id = None
         try:
             if not self.view.winfo_exists():
                 return
@@ -138,15 +178,17 @@ class DashboardController:
     def mostrar_convocatorias(self):
         self.view.marcar_nav("convocatorias")
         self.view.actualizar_titulo_header("Gestión de Convocatorias", "calendar-days")
-        self.controller_convocatorias.cargar_convocatorias()
+        self._crear_modulo_convocatorias()
         self.view.cambiar_vista_modulo(self.vista_convocatorias)
+        self.controller_convocatorias.cargar_convocatorias()
         self.vista_convocatorias.after_idle(self.vista_convocatorias.desplazar_lista_al_inicio)
 
     def mostrar_avisos_materiales(self):
         self.view.marcar_nav("materiales")
         self.view.actualizar_titulo_header("Avisos y Recursos Materiales", "folder-open")
-        self.controller_avisos_mat.cargar_datos()
+        self._crear_modulo_avisos_materiales()
         self.view.cambiar_vista_modulo(self.vista_avisos_mat)
+        self.controller_avisos_mat.cargar_datos()
         self.vista_avisos_mat.after_idle(self.vista_avisos_mat.ir_a_avisos)
 
     def mostrar_asistencia(self):
@@ -162,8 +204,9 @@ class DashboardController:
         self.view.actualizar_titulo_header(
             "Registro y Control de Asistencias", "clipboard-check"
         )
-        self.controller_asistencia.cargar_profesores()
+        self._crear_modulo_asistencia()
         self.view.cambiar_vista_modulo(self.vista_asistencia)
+        self.controller_asistencia.cargar_profesores()
 
     def mostrar_usuarios(self):
         """Bloquea el módulo únicamente para Docentes. Permite paso a Jefe y Coordinador."""
@@ -175,8 +218,9 @@ class DashboardController:
             "Administración de Usuarios del Sistema", "users-round"
         )
         self.view.marcar_nav("usuarios")
-        self.controller_usuarios.cargar_usuarios()
+        self._crear_modulo_usuarios()
         self.view.cambiar_vista_modulo(self.vista_usuarios)
+        self.controller_usuarios.cargar_usuarios()
 
     def cerrar_sesion(self):
         confirmar = messagebox.askyesno(

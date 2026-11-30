@@ -50,7 +50,9 @@ class _AnimacionEsqueleto:
             return
         self._activo = True
         self._inicio = time.perf_counter()
-        self._paso()
+        # El primer pulso se dibuja en el siguiente ciclo para no bloquear
+        # la construcción de la pantalla que acaba de crear el esqueleto.
+        self._id = self._propietario.after(0, self._paso)
 
     def detener(self):
         self._activo = False

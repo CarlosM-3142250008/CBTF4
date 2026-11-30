@@ -136,6 +136,7 @@ class AsistenciaView(ctk.CTkFrame):
         self.btn_guardar_asistencia.grid(row=2, column=0, padx=10, pady=10, sticky="ew")
 
         self.dict_widgets_estado = {}
+        self._datos_cargados = False
 
     def abrir_calendario_popup(self):
         if not HAS_CUSTOM_CALENDAR:
@@ -180,12 +181,15 @@ class AsistenciaView(ctk.CTkFrame):
             print(f"Error abriendo calendario: {e}")
 
     def mostrar_cargando(self):
-        """Filas fantasma mientras el pase de lista llega desde la BD."""
+        """Filas fantasma solo mientras no hay un pase de lista en pantalla."""
+        if self._datos_cargados:
+            return
         for widget in self.frame_lista_profesores.winfo_children():
             widget.destroy()
         SkeletonTabla(self.frame_lista_profesores, filas=5, tono="azul")
 
     def cargar_datos(self, lista_profesores=None):
+        self._datos_cargados = True
         for widget in self.frame_lista_profesores.winfo_children():
             widget.destroy()
 

@@ -4,41 +4,42 @@ class DashboardModel:
         self.db = Database_connection()
 
     def obtener_kpis(self):
-        """Calcula y obtiene los valores para las 3 tarjetas de KPIs."""
-        # 1. Próxima sesión/convocatoria (solo fechas futuras)
-        query_sesion = """
-            SELECT fecha_hora_inicio 
-            FROM "CBTF".convocatorias 
-            WHERE fecha_hora_inicio >= CURRENT_TIMESTAMP
-            ORDER BY fecha_hora_inicio ASC 
-            LIMIT 1;
+        """Obtiene los valores de las 3 tarjetas en una sola consulta."""
+        query = """
+            SELECT
+                (
+                    SELECT fecha_hora_inicio
+                    FROM "CBTF".convocatorias
+                    WHERE fecha_hora_inicio >= CURRENT_TIMESTAMP
+                    ORDER BY fecha_hora_inicio ASC
+                    LIMIT 1
+                ) AS proxima_sesion,
+                (
+                    (SELECT COUNT(*) FROM "CBTF".avisos) +
+                    (SELECT COUNT(*) FROM "CBTF".materiales)
+                ) AS total_registros,
+                COALESCE(
+                    (
+                        SELECT (
+                            COUNT(*) FILTER (WHERE estatus = 'Presente') * 100
+                        ) / NULLIF(COUNT(*), 0)
+                        FROM "CBTF".asistencias
+                    ),
+                    100
+                ) AS porcentaje_asistencia;
         """
-        res_sesion = self.db.ejecutar_consulta(query_sesion)
-        proxima_sesion = res_sesion[0]['fecha_hora_inicio'] if res_sesion else None
+        res = self.db.ejecutar_consulta(query)
+        fila = res[0] if res else {}
 
-        # 2. Total de avisos y materiales registrados
-        query_avisos = 'SELECT COUNT(*) as total FROM "CBTF".avisos;'
-        query_materiales = 'SELECT COUNT(*) as total FROM "CBTF".materiales;'
-        res_av = self.db.ejecutar_consulta(query_avisos)
-        res_mat = self.db.ejecutar_consulta(query_materiales)
-        
-        total_avisos = res_av[0]['total'] if res_av else 0
-        total_mat = res_mat[0]['total'] if res_mat else 0
-        total_pendientes = total_avisos + total_mat
-
-        # 3. Puntualidad / Asistencia promedio general
-        query_asistencia = 'SELECT estatus FROM "CBTF".asistencias;'
-        res_asist = self.db.ejecutar_consulta(query_asistencia)
-        if res_asist:
-            presentes = sum(1 for a in res_asist if a['estatus'] == 'Presente')
-            porcentaje = f"{int((presentes / len(res_asist)) * 100)}%"
-        else:
-            porcentaje = "100%"
+        total_pendientes = fila.get('total_registros') or 0
+        porcentaje = fila.get('porcentaje_asistencia')
+        if porcentaje is None:
+            porcentaje = 100
 
         return {
-            "proxima_sesion": proxima_sesion,
+            "proxima_sesion": fila.get('proxima_sesion'),
             "avisos_pendientes": total_pendientes,
-            "porcentaje_asistencia": porcentaje
+            "porcentaje_asistencia": f"{int(porcentaje)}%"
         }
 
     def obtener_convocatorias_recientes(self):

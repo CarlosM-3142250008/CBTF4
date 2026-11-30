@@ -5,16 +5,23 @@ class AsistenciaController:
     def __init__(self, view):
         self.view = view
         self.model = AsistenciaModel()
+        self._carga_after_id = None
 
         # Vincular botones a las funciones correspondientes
         self.view.btn_buscar.configure(command=self.cargar_profesores)
         self.view.btn_guardar_asistencia.configure(command=self.guardar_asistencia)
 
     def cargar_profesores(self):
+        if self._carga_after_id is not None:
+            try:
+                self.view.after_cancel(self._carga_after_id)
+            except Exception:
+                pass
         self.view.mostrar_cargando()
-        self.view.after(80, self._cargar_profesores_ahora)
+        self._carga_after_id = self.view.after(40, self._cargar_profesores_ahora)
 
     def _cargar_profesores_ahora(self):
+        self._carga_after_id = None
         try:
             if not self.view.winfo_exists():
                 return
@@ -30,19 +37,12 @@ class AsistenciaController:
             messagebox.showwarning("Atención", "No hay docentes en la lista para registrar asistencia.")
             return
 
-        guardados = 0
-        for prof_id, info in datos['registros'].items():
-            exito = self.model.guardar_asistencia(
-                id_sesion=datos['id_clase'],
-                id_usuario=prof_id,
-                fecha=datos['fecha'],
-                estatus=info['estado'],
-                momento=datos['momento'],
-                minutos_retardo=info['minutos'],
-                motivo_justificacion=info['motivo']
-            )
-            if exito:
-                guardados += 1
+        guardados = self.model.guardar_asistencias(
+            registros=datos['registros'],
+            id_sesion=datos['id_clase'],
+            fecha=datos['fecha'],
+            momento=datos['momento'],
+        )
 
         if guardados > 0:
             messagebox.showinfo("Éxito", f"Se registraron {guardados} asistencias correctamente en la base de datos.")

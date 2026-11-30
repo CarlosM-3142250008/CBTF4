@@ -8,6 +8,7 @@ class UsuariosController:
         self.es_admin = bool(es_admin)
         self.id_usuario_actual = id_usuario_actual
         self.usuario_actual = usuario_actual
+        self._carga_after_id = None
 
         # Mapeo simple de nombres de rol a ID de la BD
         self.roles_map = {
@@ -26,10 +27,16 @@ class UsuariosController:
         self.view.btn_guardar.configure(command=self.guardar_usuario)
 
     def cargar_usuarios(self):
+        if self._carga_after_id is not None:
+            try:
+                self.view.after_cancel(self._carga_after_id)
+            except Exception:
+                pass
         self.view.mostrar_cargando()
-        self.view.after(80, self._cargar_usuarios_ahora)
+        self._carga_after_id = self.view.after(40, self._cargar_usuarios_ahora)
 
     def _cargar_usuarios_ahora(self):
+        self._carga_after_id = None
         try:
             if not self.view.winfo_exists():
                 return

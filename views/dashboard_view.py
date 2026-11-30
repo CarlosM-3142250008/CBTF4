@@ -229,6 +229,11 @@ class DashboardView(ctk.CTkToplevel):
         self.skeleton_convocatorias = SkeletonLista(
             self.container_lista_convocatorias, filas=2, tono="azul", compacto=True
         )
+        # Contenedor estable para las tarjetas reales: el esqueleto se oculta
+        # y se reutiliza al volver al panel, sin reconstruirlo cada vez.
+        self.lista_convocatorias = ctk.CTkFrame(
+            self.container_lista_convocatorias, fg_color="transparent"
+        )
 
     def crear_seccion_avisos(self):
         self.frame_avisos = ctk.CTkFrame(self.scroll_content, fg_color="white", corner_radius=14)
@@ -252,6 +257,9 @@ class DashboardView(ctk.CTkToplevel):
         self.skeleton_avisos = SkeletonLista(
             self.container_lista_avisos, filas=2, tono="verde", compacto=True
         )
+        self.lista_avisos = ctk.CTkFrame(
+            self.container_lista_avisos, fg_color="transparent"
+        )
 
     def actualizar_titulo_header(self, texto, nombre_icono="layout-dashboard"):
         """Cambia el título del encabezado y su icono según el módulo activo."""
@@ -261,14 +269,14 @@ class DashboardView(ctk.CTkToplevel):
         )
 
     def mostrar_cargando_panel(self):
-        """Restaura los esqueletos de las listas del panel principal."""
-        for contenedor, tono in (
-            (self.container_lista_convocatorias, "azul"),
-            (self.container_lista_avisos, "verde"),
+        """Reutiliza los esqueletos de las listas del panel principal."""
+        for lista, skeleton in (
+            (self.lista_convocatorias, self.skeleton_convocatorias),
+            (self.lista_avisos, self.skeleton_avisos),
         ):
-            for widget in contenedor.winfo_children():
-                widget.destroy()
-            SkeletonLista(contenedor, filas=2, tono=tono, compacto=True)
+            lista.pack_forget()
+            skeleton.pack(fill="x", padx=1, pady=(2, 6))
+            skeleton.iniciar()
 
     def actualizar_usuario_header(self, nombre, rol):
         self.lbl_info_usuario.configure(text=f"  {nombre} | {rol}")
@@ -282,12 +290,17 @@ class DashboardView(ctk.CTkToplevel):
         self.lbl_kpi_asistencia.configure(text=kpis["porcentaje_asistencia"])
 
     def mostrar_convocatorias(self, lista):
-        for widget in self.container_lista_convocatorias.winfo_children():
+        self.skeleton_convocatorias.pack_forget()
+        self.skeleton_convocatorias.detener()
+        contenedor = self.lista_convocatorias
+        contenedor.pack(fill="x")
+
+        for widget in contenedor.winfo_children():
             widget.destroy()
 
         if not lista:
             ctk.CTkLabel(
-                self.container_lista_convocatorias,
+                contenedor,
                 text="No hay convocatorias registradas.",
                 font=fuente(11),
                 text_color=COLOR_TEXTO_SUAVE
@@ -298,9 +311,7 @@ class DashboardView(ctk.CTkToplevel):
             es_nuevo = es_reciente(conv.get('fecha_publicacion'))
             paleta = paleta_tarjeta("azul")
 
-            item_frame = crear_tarjeta_tinte(
-                self.container_lista_convocatorias, "azul"
-            )
+            item_frame = crear_tarjeta_tinte(contenedor, "azul")
             if es_nuevo:
                 item_frame.configure(border_color=COLOR_NUEVO)
             item_frame.pack(fill="x", pady=5)
@@ -370,12 +381,17 @@ class DashboardView(ctk.CTkToplevel):
             ).pack(anchor="w", padx=12, pady=(0, 8))
 
     def mostrar_avisos(self, lista):
-        for widget in self.container_lista_avisos.winfo_children():
+        self.skeleton_avisos.pack_forget()
+        self.skeleton_avisos.detener()
+        contenedor = self.lista_avisos
+        contenedor.pack(fill="x")
+
+        for widget in contenedor.winfo_children():
             widget.destroy()
 
         if not lista:
             ctk.CTkLabel(
-                self.container_lista_avisos,
+                contenedor,
                 text="No hay avisos recientes.",
                 font=fuente(11),
                 text_color=COLOR_TEXTO_SUAVE
@@ -386,7 +402,7 @@ class DashboardView(ctk.CTkToplevel):
             es_nuevo = es_reciente(aviso.get('fecha_publicacion'))
             paleta = paleta_tarjeta("verde")
 
-            item_frame = crear_tarjeta_tinte(self.container_lista_avisos, "verde")
+            item_frame = crear_tarjeta_tinte(contenedor, "verde")
             if es_nuevo:
                 item_frame.configure(border_color=COLOR_NUEVO)
             item_frame.pack(fill="x", pady=5)

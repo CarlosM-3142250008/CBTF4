@@ -7,8 +7,6 @@ from models.avisos_materiales_model import AvisosMaterialesModel
 from models.convocatoria_model import ConvocatoriaModel
 from views.ui_utils import parse_fecha
 
-from models.drive_service import DriveService
-
 # Carpeta local donde se conservan los archivos subidos desde el equipo.
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CARPETA_ARCHIVOS = os.path.join(BASE_DIR, "archivos_materiales")
@@ -26,6 +24,7 @@ class AvisosMaterialesController:
 
         self.aviso_en_edicion = None
         self.material_en_edicion = None
+        self._carga_after_id = None
 
         # La vista dibuja las acciones administrativas únicamente para el administrador.
         self.view.puede_eliminar = self.es_admin
@@ -46,10 +45,16 @@ class AvisosMaterialesController:
 
     def cargar_datos(self):
         """Dibuja los esqueletos y luego carga avisos y materiales."""
+        if self._carga_after_id is not None:
+            try:
+                self.view.after_cancel(self._carga_after_id)
+            except Exception:
+                pass
         self.view.mostrar_cargando()
-        self.view.after(80, self._cargar_datos_ahora)
+        self._carga_after_id = self.view.after(40, self._cargar_datos_ahora)
 
     def _cargar_datos_ahora(self):
+        self._carga_after_id = None
         try:
             if not self.view.winfo_exists():
                 return
@@ -215,6 +220,14 @@ class AvisosMaterialesController:
     # ------------------------------------------------------------------
     # Carga y eliminación de archivos
     # ------------------------------------------------------------------
+    def _obtener_drive(self):
+        """Crea el servicio de Drive solo cuando se necesita."""
+        if self.drive is None:
+            from models.drive_service import DriveService
+
+            self.drive = DriveService()
+        return self.drive
+
     def subir_archivos(self):
         """Copia y registra varios archivos elegidos desde cualquier carpeta."""
         if not self.es_admin:
@@ -238,12 +251,11 @@ class AvisosMaterialesController:
 
         preparados = []
         errores = []
-        if self.drive is None:
-            self.drive = DriveService()
+        drive = self._obtener_drive()
         for ruta in archivos:
             try:
                 # sube el archivo a su subcarpeta en drive y regresa el link
-                enlace_drive = self.drive.subir_archivo(ruta, nombre_academia=categoria)
+                enlace_drive = drive.subir_archivo(ruta, nombre_academia=categoria)
                 if not enlace_drive:
                     errores.append(f"{os.path.basename(ruta)}: No se pudo subir a Google Drive.")
                     continue
@@ -374,9 +386,7 @@ class AvisosMaterialesController:
                 enlace = material.get('enlace')
                 # si el link es de google drive tambien lo borra de ahi
                 if enlace and 'drive.google.com' in enlace:
-                    if self.drive is None:
-                        self.drive = DriveService()
-                    self.drive.eliminar_archivo(enlace)
+                    self._obtener_drive().eliminar_archivo(enlace)
                 else:
                     self._borrar_archivo_subido(enlace)
             messagebox.showinfo("Material eliminado", "El material se eliminó correctamente.")

@@ -12,11 +12,13 @@ class AsistenciaModel:
         """
         return self.db.ejecutar_consulta(query) or []
 
-    def guardar_asistencia(self, id_sesion, id_usuario, fecha, estatus, momento="Inicio", minutos_retardo=0, motivo_justificacion=""):
-        conexion = self.db.get_connection()
-        if not conexion:
-            print("--> Error: No hay conexión a la base de datos.")
-            return False
+    def guardar_asistencia(self, id_sesion, id_usuario, fecha, estatus, momento="Inicio", minutos_retardo=0, motivo_justificacion="", conexion=None):
+        conexion_propia = conexion is None
+        if conexion_propia:
+            conexion = self.db.get_connection()
+            if not conexion:
+                print("--> Error: No hay conexión a la base de datos.")
+                return False
 
         try:
             with conexion.cursor() as cursor:
@@ -57,8 +59,36 @@ class AsistenciaModel:
         except Exception as e:
             print(f"--> Error grave al guardar asistencia en BD: {e}")
             if conexion:
-                conexion.rollback()
+                try:
+                    conexion.rollback()
+                except Exception:
+                    pass
             return False
         finally:
-            if conexion:
+            if conexion_propia and conexion:
                 conexion.close()
+
+    def guardar_asistencias(self, registros, id_sesion, fecha, momento="Inicio"):
+        """Guarda varios docentes reutilizando una sola conexión."""
+        conexion = self.db.get_connection()
+        if not conexion:
+            print("--> Error: No hay conexión a la base de datos.")
+            return 0
+
+        guardados = 0
+        try:
+            for id_usuario, info in registros.items():
+                if self.guardar_asistencia(
+                    id_sesion=id_sesion,
+                    id_usuario=id_usuario,
+                    fecha=fecha,
+                    estatus=info['estado'],
+                    momento=momento,
+                    minutos_retardo=info['minutos'],
+                    motivo_justificacion=info['motivo'],
+                    conexion=conexion,
+                ):
+                    guardados += 1
+            return guardados
+        finally:
+            conexion.close()

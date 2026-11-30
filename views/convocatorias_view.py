@@ -75,6 +75,8 @@ class ConvocatoriasView(ctk.CTkFrame):
         self._en_edicion = False
         self._convocatorias = []
         self._academias = []
+        self._datos_cargados = False
+        self._filtro_after_id = None
 
         # ============================================================
         # PANEL IZQUIERDO: FORMULARIO DE CREACIÓN / EDICIÓN
@@ -274,7 +276,7 @@ class ConvocatoriasView(ctk.CTkFrame):
             font=fuente(11), height=32
         )
         self.entry_busqueda.grid(row=0, column=0, columnspan=3, padx=10, pady=(9, 4), sticky="ew")
-        self.entry_busqueda.bind("<KeyRelease>", lambda _evento: self._aplicar_filtros())
+        self.entry_busqueda.bind("<KeyRelease>", lambda _evento: self._programar_filtros())
 
         # Fecha de evento + calendario
         self.entry_fecha_filtro = ctk.CTkEntry(
@@ -286,7 +288,7 @@ class ConvocatoriasView(ctk.CTkFrame):
             font=fuente_dato(10), height=28
         )
         self.entry_fecha_filtro.grid(row=1, column=0, padx=(10, 4), pady=3, sticky="ew")
-        self.entry_fecha_filtro.bind("<KeyRelease>", lambda _evento: self._aplicar_filtros())
+        self.entry_fecha_filtro.bind("<KeyRelease>", lambda _evento: self._programar_filtros())
 
         self.btn_calendario_filtro = ctk.CTkButton(
             self.frame_filtros, text="", image=icono("calendar", 14, COLOR_PRIMARIO),
@@ -372,6 +374,23 @@ class ConvocatoriasView(ctk.CTkFrame):
         self.combo_tipo_filtro.set("Todos los tipos")
         self.combo_academia_filtro.set("Todas las academias")
         self._aplicar_filtros()
+
+    def _programar_filtros(self):
+        """Agrupa las pulsaciones para no reconstruir la lista en cada tecla."""
+        if self._filtro_after_id is not None:
+            try:
+                self.after_cancel(self._filtro_after_id)
+            except Exception:
+                pass
+        self._filtro_after_id = self.after(100, self._aplicar_filtros_programados)
+
+    def _aplicar_filtros_programados(self):
+        self._filtro_after_id = None
+        try:
+            if self.winfo_exists():
+                self._aplicar_filtros()
+        except Exception:
+            pass
 
     def _aplicar_filtros(self):
         consulta = self.entry_busqueda.get().strip()
@@ -687,7 +706,9 @@ class ConvocatoriasView(ctk.CTkFrame):
     # API usada por el controlador
     # ------------------------------------------------------------------
     def mostrar_cargando(self):
-        """Muestra esqueletos mientras llega el historial desde la BD."""
+        """Muestra esqueletos solo cuando aún no hay datos en pantalla."""
+        if self._datos_cargados:
+            return
         for widget in self.scroll_convocatorias.winfo_children():
             widget.destroy()
         SkeletonLista(
@@ -695,7 +716,11 @@ class ConvocatoriasView(ctk.CTkFrame):
         )
 
     def mostrar_convocatorias(self, lista):
-        self._convocatorias = list(lista or [])
+        nueva = list(lista or [])
+        if self._datos_cargados and nueva == self._convocatorias:
+            return
+        self._convocatorias = nueva
+        self._datos_cargados = True
         self._aplicar_filtros()
 
     def obtener_datos_formulario(self):

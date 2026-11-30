@@ -51,6 +51,9 @@ class UsuariosView(ctk.CTkFrame):
         self.id_usuario_actual = None
         self.usuario_actual = None
 
+        self._usuarios = []
+        self._datos_cargados = False
+
         self._crear_formulario()
         self._crear_directorio()
 
@@ -216,9 +219,6 @@ class UsuariosView(ctk.CTkFrame):
         )
         self.scroll_usuarios.pack(fill="both", expand=True, padx=15, pady=(0, 15))
 
-        # El esqueleto se muestra hasta que el controlador entrega los datos.
-        self.mostrar_cargando()
-
     # ------------------------------------------------------------------
     # API usada por el controlador
     # ------------------------------------------------------------------
@@ -240,7 +240,9 @@ class UsuariosView(ctk.CTkFrame):
         self.entry_password.delete(0, "end")
 
     def mostrar_cargando(self):
-        """Dibuja el esqueleto de carga del directorio."""
+        """Dibuja el esqueleto de carga solo la primera vez."""
+        if self._datos_cargados:
+            return
         for widget in self.scroll_usuarios.winfo_children():
             widget.destroy()
         SkeletonLista(
@@ -262,10 +264,17 @@ class UsuariosView(ctk.CTkFrame):
         return bool(nombre_actual and nombre_registro == nombre_actual)
 
     def mostrar_usuarios(self, lista):
+        nueva = list(lista or [])
+        if self._datos_cargados and nueva == self._usuarios:
+            return
+
+        self._usuarios = nueva
+        self._datos_cargados = True
+
         for widget in self.scroll_usuarios.winfo_children():
             widget.destroy()
 
-        if not lista:
+        if not nueva:
             ctk.CTkLabel(
                 self.scroll_usuarios,
                 text="No hay usuarios registrados.",
@@ -274,7 +283,7 @@ class UsuariosView(ctk.CTkFrame):
             ).pack(pady=20)
             return
 
-        for usuario in lista:
+        for usuario in nueva:
             self._crear_tarjeta_usuario(usuario)
 
     def _crear_tarjeta_usuario(self, usuario):
