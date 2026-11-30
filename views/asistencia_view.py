@@ -1,6 +1,7 @@
-import customtkinter as ctk
+import calendar
+from datetime import date
 from tkinter import messagebox
-from datetime import datetime
+import customtkinter as ctk
 
 from views.dropdown import Dropdown
 from views.icons import VERDE, icono
@@ -13,15 +14,12 @@ from views.typography import (
 )
 from views.ui_utils import crear_tarjeta_tinte
 
-try:
-    from views.custom_calendar import CustomCalendar
-    HAS_CUSTOM_CALENDAR = True
-except ImportError:
-    try:
-        from custom_calendar import CustomCalendar
-        HAS_CUSTOM_CALENDAR = True
-    except ImportError:
-        HAS_CUSTOM_CALENDAR = False
+
+MESES_ES = [
+    "", "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+    "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre",
+]
+DIAS_SEMANA_ES = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]
 
 
 class AsistenciaView(ctk.CTkFrame):
@@ -33,162 +31,390 @@ class AsistenciaView(ctk.CTkFrame):
 
         self.COLOR_LABEL = "#222222"
         self.COLOR_ENTRY_BG = "#F0F4F1"
-        self.COLOR_ENTRY_BORDER = "#CCCCCC"
-        self.COLOR_TEXT_INSIDE = "#111111"
 
-        # --- PANEL SUPERIOR: FILTROS Y MOMENTO ---
-        self.frame_filtros = ctk.CTkFrame(self, fg_color="white", corner_radius=18)
-        self.frame_filtros.grid(row=0, column=0, padx=10, pady=10, sticky="nsew")
-        self.frame_filtros.grid_columnconfigure((0, 1, 2), weight=1)
+        hoy = date.today()
+        self.fecha_seleccionada = hoy
+        self.mes_visible = hoy.month
+        self.anio_visible = hoy.year
+        self.fechas_reunion = {hoy.strftime("%Y-%m-%d")}
 
-        header_filtros = ctk.CTkFrame(self.frame_filtros, fg_color="transparent")
-        header_filtros.grid(row=0, column=0, columnspan=3, padx=15, pady=(12, 4), sticky="ew")
-        ctk.CTkLabel(
-            header_filtros, text="PASE DE LISTA",
-            font=fuente_etiqueta(8), text_color="#1D6F23"
-        ).pack(anchor="w")
-        ctk.CTkLabel(
-            header_filtros, text="  Control de Asistencia",
-            image=icono("clipboard-check", 19, VERDE),
-            compound="left",
-            font=fuente_titulo(17), text_color="#1F2937"
-        ).pack(anchor="w")
-        ctk.CTkLabel(
-            header_filtros, text="Selecciona la sesión y el momento del registro.",
-            font=fuente(10), text_color="#6B7280"
-        ).pack(anchor="w")
+        self.on_seleccionar_fecha = None
+        self.on_cambiar_filtro = None
 
-        # Seleccionar Sesión
-        ctk.CTkLabel(
-            self.frame_filtros, text="SESIÓN DE ACADEMIA",
-            font=fuente_etiqueta(9), text_color=self.COLOR_LABEL
-        ).grid(row=1, column=0, padx=15, pady=(8, 2), sticky="w")
-        self.combo_sesion = Dropdown(
-            self.frame_filtros,
-            values=["Sesión 1 - Programación", "Sesión 2 - Matemáticas", "Consejo Técnico General"],
-            width=220, height=32, font=fuente(11), dropdown_font=fuente(11)
-        )
-        self.combo_sesion.grid(row=2, column=0, padx=15, pady=(0, 10), sticky="ew")
+        self.dict_widgets_estado = {}
+        self._botones_calendario = []
+        self._datos_cargados = False
 
-        # Seleccionar Momento de la Sesión (RF-09)
-        ctk.CTkLabel(
-            self.frame_filtros, text="MOMENTO DEL REGISTRO",
-            font=fuente_etiqueta(9), text_color=self.COLOR_LABEL
-        ).grid(row=1, column=1, padx=15, pady=(8, 2), sticky="w")
-        self.combo_momento = Dropdown(
-            self.frame_filtros,
-            values=["Inicio de Sesión", "Mitad de Sesión", "Final de Sesión"],
-            width=220, height=32, font=fuente(11), dropdown_font=fuente(11)
-        )
-        self.combo_momento.grid(row=2, column=1, padx=15, pady=(0, 10), sticky="ew")
+        self.frame_tablero = ctk.CTkFrame(self, fg_color="white", corner_radius=18)
+        self.frame_tablero.grid(row=0, column=0, padx=10, pady=(10, 6), sticky="nsew")
+        self.frame_tablero.grid_columnconfigure(0, weight=5)
+        self.frame_tablero.grid_columnconfigure(1, weight=7)
 
-        # Fecha de la Sesión
-        ctk.CTkLabel(
-            self.frame_filtros, text="FECHA DE LA SESIÓN",
-            font=fuente_etiqueta(9), text_color=self.COLOR_LABEL
-        ).grid(row=1, column=2, padx=15, pady=(8, 2), sticky="w")
-        self.frame_fecha = ctk.CTkFrame(self.frame_filtros, fg_color="transparent")
-        self.frame_fecha.grid(row=2, column=2, padx=15, pady=(0, 10), sticky="ew")
-        self.frame_fecha.grid_columnconfigure(0, weight=1)
+        self._construir_panel_filtros()
+        self._construir_tablero_calendario()
 
-        self.entry_fecha = ctk.CTkEntry(
-            self.frame_fecha, fg_color=self.COLOR_ENTRY_BG,
-            border_color=self.COLOR_ENTRY_BORDER, text_color=self.COLOR_TEXT_INSIDE,
-            font=fuente_dato(11)
-        )
-        self.entry_fecha.insert(0, datetime.now().strftime("%Y-%m-%d"))
-        self.entry_fecha.grid(row=0, column=0, padx=(0, 5), sticky="ew")
-
-        self.btn_abrir_calendario = ctk.CTkButton(
-            self.frame_fecha, text="", image=icono("calendar", 16, "#FFFFFF"),
-            width=38,
-            fg_color="#A3723E", hover_color="#8B5E34", command=self.abrir_calendario_popup
-        )
-        self.btn_abrir_calendario.grid(row=0, column=1)
-
-        # Botón Cargar Lista
-        self.btn_buscar = ctk.CTkButton(
-            self.frame_filtros, text="  Cargar pase de lista",
-            image=icono("search", 16, "#FFFFFF"),
-            compound="left",
-            font=fuente_titulo(12),
-            fg_color="#1D6F23", hover_color="#15531A"
-        )
-        self.btn_buscar.grid(row=3, column=0, columnspan=3, padx=15, pady=(0, 12), sticky="ew")
-
-        # --- LISTA DE DOCENTES ---
         self.scroll_contenido = ctk.CTkScrollableFrame(self, fg_color="transparent")
-        self.scroll_contenido.grid(row=1, column=0, sticky="nsew", padx=10, pady=5)
+        self.scroll_contenido.grid(row=1, column=0, sticky="nsew", padx=10, pady=4)
         self.scroll_contenido.grid_columnconfigure(0, weight=1)
 
-        self.frame_lista_profesores = ctk.CTkFrame(self.scroll_contenido, fg_color="white", corner_radius=14)
+        self.frame_lista_profesores = ctk.CTkFrame(
+            self.scroll_contenido, fg_color="white", corner_radius=14
+        )
         self.frame_lista_profesores.grid(row=0, column=0, sticky="nsew", padx=5, pady=5)
         self.frame_lista_profesores.grid_columnconfigure(0, weight=1)
 
-        # Botón Guardar
         self.btn_guardar_asistencia = ctk.CTkButton(
-            self, text="  Guardar asistencia de la sesión",
+            self,
+            text="  Guardar asistencia de la sesión",
             image=icono("save", 16, "#FFFFFF"),
             compound="left",
-            fg_color="#A3723E", hover_color="#8B5E34",
-            font=fuente_titulo(12), height=42
+            fg_color="#A3723E",
+            hover_color="#8B5E34",
+            font=fuente_titulo(12),
+            height=42,
         )
-        self.btn_guardar_asistencia.grid(row=2, column=0, padx=10, pady=10, sticky="ew")
+        self.btn_guardar_asistencia.grid(row=2, column=0, padx=15, pady=(6, 10), sticky="ew")
 
-        self.dict_widgets_estado = {}
-        self._datos_cargados = False
+        self._renderizar_calendario()
 
-    def abrir_calendario_popup(self):
-        if not HAS_CUSTOM_CALENDAR:
-            messagebox.showinfo("Información", "El componente de calendario no se encuentra disponible.")
-            return
+    def _construir_panel_filtros(self):
+        col_izq = ctk.CTkFrame(self.frame_tablero, fg_color="transparent")
+        col_izq.grid(row=0, column=0, padx=(18, 10), pady=14, sticky="nsew")
+        col_izq.grid_columnconfigure(0, weight=1)
 
-        try:
-            popup = ctk.CTkToplevel(self)
-            popup.title("Seleccionar Fecha")
-            popup.geometry("320x360")
-            popup.resizable(False, False)
-            popup.attributes("-topmost", True)
-            try:
-                popup.attributes("-toolwindow", True)
-            except Exception:
-                pass
-            popup.transient(self.winfo_toplevel())
+        ctk.CTkLabel(
+            col_izq,
+            text="PASE DE LISTA",
+            font=fuente_etiqueta(8),
+            text_color="#1D6F23",
+        ).grid(row=0, column=0, sticky="w")
 
-            raiz = self.winfo_toplevel()
-            x = raiz.winfo_rootx() + (raiz.winfo_width() - 320) // 2
-            y = raiz.winfo_rooty() + (raiz.winfo_height() - 360) // 2
-            popup.geometry(f"320x360+{max(8, x)}+{max(8, y)}")
+        ctk.CTkLabel(
+            col_izq,
+            text="  Control de Asistencia",
+            image=icono("clipboard-check", 19, VERDE),
+            compound="left",
+            font=fuente_titulo(17),
+            text_color="#1F2937",
+        ).grid(row=1, column=0, pady=(1, 2), sticky="w")
 
-            cal_frame = ctk.CTkFrame(popup, fg_color="white")
-            cal_frame.pack(expand=True, fill="both", padx=10, pady=10)
+        ctk.CTkLabel(
+            col_izq,
+            text="Selecciona un día con reunión en el tablero para consultar o pasar lista.",
+            font=fuente(10),
+            text_color="#6B7280",
+            wraplength=310,
+            justify="left",
+        ).grid(row=2, column=0, pady=(0, 10), sticky="w")
 
-            cal = CustomCalendar(cal_frame)
-            cal.pack(expand=True, fill="both")
+        ctk.CTkLabel(
+            col_izq,
+            text="SESIÓN DE ACADEMIA",
+            font=fuente_etiqueta(9),
+            text_color=self.COLOR_LABEL,
+        ).grid(row=3, column=0, pady=(2, 2), sticky="w")
 
-            def confirmar_fecha():
-                fecha_res = cal.get_date()
-                self.entry_fecha.delete(0, 'end')
-                self.entry_fecha.insert(0, fecha_res.strftime("%Y-%m-%d"))
-                popup.destroy()
+        self.combo_sesion = Dropdown(
+            col_izq,
+            values=["Sesión 1 - Programación", "Sesión 2 - Matemáticas", "Consejo Técnico General"],
+            height=32,
+            font=fuente(11),
+            dropdown_font=fuente(11),
+            command=self._disparar_cambio_filtro,
+        )
+        self.combo_sesion.grid(row=4, column=0, pady=(0, 8), sticky="ew")
 
-            ctk.CTkButton(
-                popup, text="Confirmar Fecha", fg_color="#1D6F23",
-                font=fuente_titulo(11), command=confirmar_fecha
-            ).pack(pady=10)
-            cal.select_date(datetime.now().date())
-        except Exception as e:
-            print(f"Error abriendo calendario: {e}")
+        ctk.CTkLabel(
+            col_izq,
+            text="MOMENTO DEL REGISTRO",
+            font=fuente_etiqueta(9),
+            text_color=self.COLOR_LABEL,
+        ).grid(row=5, column=0, pady=(2, 2), sticky="w")
+
+        self.combo_momento = Dropdown(
+            col_izq,
+            values=["Inicio de Sesión", "Mitad de Sesión", "Final de Sesión"],
+            height=32,
+            font=fuente(11),
+            dropdown_font=fuente(11),
+            command=self._disparar_cambio_filtro,
+        )
+        self.combo_momento.grid(row=6, column=0, pady=(0, 10), sticky="ew")
+
+        tarjeta_fecha = ctk.CTkFrame(
+            col_izq,
+            fg_color="#F2F8F3",
+            border_width=1,
+            border_color="#CBE3CF",
+            corner_radius=12,
+        )
+        tarjeta_fecha.grid(row=7, column=0, sticky="ew")
+        tarjeta_fecha.grid_columnconfigure(0, weight=1)
+
+        self.lbl_fecha_activa = ctk.CTkLabel(
+            tarjeta_fecha,
+            text=f"  Fecha activa: {self.fecha_seleccionada.strftime('%Y-%m-%d')}",
+            image=icono("calendar", 14, "#1D6F23"),
+            compound="left",
+            font=fuente_titulo(11),
+            text_color="#1D6F23",
+        )
+        self.lbl_fecha_activa.grid(row=0, column=0, padx=12, pady=8, sticky="w")
+
+    def _construir_tablero_calendario(self):
+        col_der = ctk.CTkFrame(
+            self.frame_tablero,
+            fg_color="#F8FAF9",
+            border_width=1,
+            border_color="#E5ECE7",
+            corner_radius=14,
+        )
+        col_der.grid(row=0, column=1, padx=(8, 16), pady=12, sticky="nsew")
+        col_der.grid_columnconfigure(0, weight=1)
+
+        nav = ctk.CTkFrame(col_der, fg_color="transparent")
+        nav.grid(row=0, column=0, padx=12, pady=(8, 4), sticky="ew")
+        nav.grid_columnconfigure(1, weight=1)
+
+        self.btn_mes_anterior = ctk.CTkButton(
+            nav,
+            text="‹",
+            width=30,
+            height=26,
+            fg_color="#E5ECE7",
+            hover_color="#D3E0D7",
+            text_color="#1F2937",
+            font=fuente_titulo(14),
+            command=self._ir_mes_anterior,
+        )
+        self.btn_mes_anterior.grid(row=0, column=0, sticky="w")
+
+        self.lbl_mes_anio = ctk.CTkLabel(
+            nav,
+            text="",
+            font=fuente_titulo(12),
+            text_color="#1F2937",
+        )
+        self.lbl_mes_anio.grid(row=0, column=1)
+
+        acciones_nav = ctk.CTkFrame(nav, fg_color="transparent")
+        acciones_nav.grid(row=0, column=2, sticky="e")
+
+        self.btn_ir_hoy = ctk.CTkButton(
+            acciones_nav,
+            text="Hoy",
+            width=48,
+            height=26,
+            fg_color="#EAF4EC",
+            hover_color="#D5E9D9",
+            text_color="#1D6F23",
+            font=fuente_etiqueta(9),
+            command=self._ir_a_hoy,
+        )
+        self.btn_ir_hoy.pack(side="left", padx=(0, 4))
+
+        self.btn_mes_siguiente = ctk.CTkButton(
+            acciones_nav,
+            text="›",
+            width=30,
+            height=26,
+            fg_color="#E5ECE7",
+            hover_color="#D3E0D7",
+            text_color="#1F2937",
+            font=fuente_titulo(14),
+            command=self._ir_mes_siguiente,
+        )
+        self.btn_mes_siguiente.pack(side="left")
+
+        self.grid_dias = ctk.CTkFrame(col_der, fg_color="transparent")
+        self.grid_dias.grid(row=1, column=0, padx=10, pady=(0, 4), sticky="nsew")
+        self.grid_dias.grid_columnconfigure((0, 1, 2, 3, 4, 5, 6), weight=1, uniform="dia")
+
+        for idx, nombre_dia in enumerate(DIAS_SEMANA_ES):
+            ctk.CTkLabel(
+                self.grid_dias,
+                text=nombre_dia,
+                font=fuente_etiqueta(8),
+                text_color="#6B7280",
+            ).grid(row=0, column=idx, pady=(0, 2))
+
+        for fila in range(1, 7):
+            fila_botones = []
+            for col in range(7):
+                btn = ctk.CTkButton(
+                    self.grid_dias,
+                    text="",
+                    height=26,
+                    corner_radius=8,
+                    font=fuente_dato(10),
+                )
+                btn.grid(row=fila, column=col, padx=2, pady=2, sticky="ew")
+                fila_botones.append(btn)
+            self._botones_calendario.append(fila_botones)
+
+        leyenda = ctk.CTkFrame(col_der, fg_color="transparent")
+        leyenda.grid(row=2, column=0, padx=12, pady=(0, 6), sticky="w")
+
+        ctk.CTkLabel(
+            leyenda,
+            text="● Reunión / Hoy (habilitado)     ● Sin reunión (deshabilitado)",
+            font=fuente(9),
+            text_color="#6B7280",
+        ).pack(side="left")
+
+    def _renderizar_calendario(self):
+        self.lbl_mes_anio.configure(
+            text=f"{MESES_ES[self.mes_visible]} {self.anio_visible}"
+        )
+
+        hoy_str = date.today().strftime("%Y-%m-%d")
+        sel_str = self.fecha_seleccionada.strftime("%Y-%m-%d")
+        semanas = calendar.monthcalendar(self.anio_visible, self.mes_visible)
+
+        while len(semanas) < 6:
+            semanas.append([0] * 7)
+
+        for r in range(6):
+            for c in range(7):
+                dia_num = semanas[r][c]
+                btn = self._botones_calendario[r][c]
+
+                if dia_num == 0:
+                    btn.configure(
+                        text="",
+                        state="disabled",
+                        fg_color="#F8FAF9",
+                        hover_color="#F8FAF9",
+                        text_color="#D1D5DB",
+                        text_color_disabled="#D1D5DB",
+                        border_width=0,
+                        command=None,
+                    )
+                    continue
+
+                fecha_celda = date(self.anio_visible, self.mes_visible, dia_num)
+                fecha_str = fecha_celda.strftime("%Y-%m-%d")
+                habilitado = (fecha_str in self.fechas_reunion) or (fecha_str == hoy_str)
+
+                if fecha_str == sel_str:
+                    btn.configure(
+                        text=str(dia_num),
+                        state="normal",
+                        fg_color="#1D6F23",
+                        hover_color="#15531A",
+                        text_color="#FFFFFF",
+                        border_width=0,
+                        command=lambda f=fecha_celda: self._seleccionar_dia(f),
+                    )
+                elif habilitado:
+                    btn.configure(
+                        text=str(dia_num),
+                        state="normal",
+                        fg_color="#E4F2E7",
+                        hover_color="#CCE7D1",
+                        text_color="#1B5E20",
+                        border_width=1,
+                        border_color="#A8D5B0",
+                        command=lambda f=fecha_celda: self._seleccionar_dia(f),
+                    )
+                else:
+                    btn.configure(
+                        text=str(dia_num),
+                        state="disabled",
+                        fg_color="#EFF1F3",
+                        hover_color="#EFF1F3",
+                        text_color="#B0B7C0",
+                        text_color_disabled="#B0B7C0",
+                        border_width=0,
+                        command=None,
+                    )
+
+    def _seleccionar_dia(self, nueva_fecha):
+        self.fecha_seleccionada = nueva_fecha
+        self.mes_visible = nueva_fecha.month
+        self.anio_visible = nueva_fecha.year
+        self.lbl_fecha_activa.configure(
+            text=f"  Fecha activa: {nueva_fecha.strftime('%Y-%m-%d')}"
+        )
+        self._renderizar_calendario()
+        if callable(self.on_seleccionar_fecha):
+            self.on_seleccionar_fecha(nueva_fecha.strftime("%Y-%m-%d"))
+
+    def _ir_mes_anterior(self):
+        if self.mes_visible == 1:
+            self.mes_visible = 12
+            self.anio_visible -= 1
+        else:
+            self.mes_visible -= 1
+        self._renderizar_calendario()
+
+    def _ir_mes_siguiente(self):
+        if self.mes_visible == 12:
+            self.mes_visible = 1
+            self.anio_visible += 1
+        else:
+            self.mes_visible += 1
+        self._renderizar_calendario()
+
+    def _ir_a_hoy(self):
+        self._seleccionar_dia(date.today())
+
+    def actualizar_fechas_habilitadas(self, fechas_reunion):
+        hoy_str = date.today().strftime("%Y-%m-%d")
+        self.fechas_reunion = set(fechas_reunion or []) | {hoy_str}
+        self._renderizar_calendario()
+
+    def _disparar_cambio_filtro(self, *_args):
+        if callable(self.on_cambiar_filtro):
+            self.on_cambiar_filtro()
+
+    def _resolver_id_sesion(self, sesion_texto):
+        if "2" in sesion_texto:
+            return 2
+        if "General" in sesion_texto:
+            return 3
+        return 1
+
+    def obtener_filtros_actuales(self):
+        sesion_texto = self.combo_sesion.get()
+        momento_texto = self.combo_momento.get()
+        return {
+            "id_sesion": self._resolver_id_sesion(sesion_texto),
+            "sesion_texto": sesion_texto,
+            "fecha": self.fecha_seleccionada.strftime("%Y-%m-%d"),
+            "momento": momento_texto,
+        }
 
     def mostrar_cargando(self):
-        """Filas fantasma solo mientras no hay un pase de lista en pantalla."""
         if self._datos_cargados:
             return
         for widget in self.frame_lista_profesores.winfo_children():
             widget.destroy()
         SkeletonTabla(self.frame_lista_profesores, filas=5, tono="azul")
 
-    def cargar_datos(self, lista_profesores=None):
+    def _actualizar_visibilidad_retardo(self, prof_id, valor_estatus=None, reset_valores=True):
+        widgets = self.dict_widgets_estado.get(prof_id)
+        if not widgets:
+            return
+
+        estatus = valor_estatus if valor_estatus is not None else widgets["estatus"].get()
+        frame_retardo = widgets["frame_retardo"]
+        entry_minutos = widgets["minutos"]
+        combo_motivo = widgets["motivo"]
+
+        if estatus == "Retardo":
+            frame_retardo.pack(side="left", padx=(4, 0))
+        else:
+            frame_retardo.pack_forget()
+            if reset_valores:
+                entry_minutos.delete(0, "end")
+                entry_minutos.insert(0, "0")
+                try:
+                    combo_motivo.set("Sin motivo")
+                except Exception:
+                    pass
+
+    def cargar_datos(self, lista_profesores=None, fecha=None, momento=None):
         self._datos_cargados = True
         for widget in self.frame_lista_profesores.winfo_children():
             widget.destroy()
@@ -198,42 +424,119 @@ class AsistenciaView(ctk.CTkFrame):
         if not lista_profesores:
             ctk.CTkLabel(
                 self.frame_lista_profesores,
-                text="Haz clic en “CARGAR PASE DE LISTA” para desplegar los docentes.",
-                font=fuente(11), text_color="#6B7280"
+                text="No hay docentes registrados para mostrar en esta sesión.",
+                font=fuente(11),
+                text_color="#6B7280",
             ).pack(pady=25)
             return
 
-        header = ctk.CTkFrame(self.frame_lista_profesores, fg_color="#EAECEE", corner_radius=10)
+        fecha_mostrada = fecha or self.fecha_seleccionada.strftime("%Y-%m-%d")
+        momento_mostrado = momento or self.combo_momento.get()
+        con_historial = sum(1 for p in lista_profesores if p.get("tiene_registro"))
+
+        texto_resumen = f"DOCENTES · {fecha_mostrada} · {momento_mostrado}"
+        if con_historial > 0:
+            texto_resumen += f" ({con_historial} guardados)"
+        else:
+            texto_resumen += " (Sin registro previo)"
+
+        header = ctk.CTkFrame(
+            self.frame_lista_profesores, fg_color="#EAECEE", corner_radius=10
+        )
         header.pack(fill="x", padx=10, pady=(10, 5))
         header.grid_columnconfigure(0, weight=1)
-        
-        ctk.CTkLabel(header, text="DOCENTE", font=fuente_etiqueta(9), text_color="#333333").grid(row=0, column=0, padx=15, pady=6, sticky="w")
-        ctk.CTkLabel(header, text="ESTATUS / DETALLES", font=fuente_etiqueta(9), text_color="#333333").grid(row=0, column=1, padx=15, pady=6, sticky="e")
+
+        ctk.CTkLabel(
+            header,
+            text=texto_resumen,
+            font=fuente_etiqueta(9),
+            text_color="#333333",
+        ).grid(row=0, column=0, padx=15, pady=6, sticky="w")
+        ctk.CTkLabel(
+            header,
+            text="ESTATUS / DETALLES",
+            font=fuente_etiqueta(9),
+            text_color="#333333",
+        ).grid(row=0, column=1, padx=15, pady=6, sticky="e")
 
         for prof in lista_profesores:
+            prof_id = prof["id"]
+            estatus_inicial = prof.get("estatus") or "Presente"
+            minutos_inicial = int(prof.get("minutos_retardo") or 0)
+            motivo_inicial = prof.get("motivo_justificacion") or "Sin motivo"
+
             item = crear_tarjeta_tinte(self.frame_lista_profesores, "azul")
             item.pack(fill="x", padx=10, pady=4)
             item.grid_columnconfigure(0, weight=1)
 
-            lbl_nombre = ctk.CTkLabel(
-                item,
+            cont_izq = ctk.CTkFrame(item, fg_color="transparent")
+            cont_izq.grid(row=0, column=0, padx=15, pady=10, sticky="w")
+
+            ctk.CTkLabel(
+                cont_izq,
                 text=f"  {prof['nombre']}",
                 image=icono("user-round", 14, "#2B7BB9"),
                 compound="left",
                 font=fuente_titulo(12),
                 text_color="#2C3E50",
-            )
-            lbl_nombre.grid(row=0, column=0, padx=15, pady=10, sticky="w")
+            ).pack(side="left")
+
+            if prof.get("tiene_registro"):
+                ctk.CTkLabel(
+                    cont_izq,
+                    text=" Guardado ",
+                    font=fuente_etiqueta(8),
+                    text_color="#1D6F23",
+                    fg_color="#E6F4EA",
+                    corner_radius=6,
+                ).pack(side="left", padx=(8, 0))
 
             cont_derecho = ctk.CTkFrame(item, fg_color="transparent")
             cont_derecho.grid(row=0, column=1, padx=15, pady=6, sticky="e")
 
-            # Estatus
+            frame_retardo = ctk.CTkFrame(cont_derecho, fg_color="transparent")
+
+            ctk.CTkLabel(
+                frame_retardo,
+                text="MIN",
+                font=fuente_etiqueta(8),
+                text_color="#6B7280",
+            ).pack(side="left", padx=(6, 2))
+
+            entry_minutos = ctk.CTkEntry(
+                frame_retardo,
+                width=56,
+                placeholder_text="0",
+                fg_color=self.COLOR_ENTRY_BG,
+                text_color="black",
+                font=fuente_dato(10),
+            )
+            entry_minutos.insert(
+                0, str(minutos_inicial if estatus_inicial == "Retardo" else 0)
+            )
+            entry_minutos.pack(side="left", padx=2)
+
+            combo_motivo = Dropdown(
+                frame_retardo,
+                width=164,
+                height=30,
+                values=["Sin motivo", "Cita en el ISSSTE", "Comisión del plantel"],
+                font=fuente(10),
+                dropdown_font=fuente(10),
+            )
+            if estatus_inicial == "Retardo" and motivo_inicial in [
+                "Sin motivo",
+                "Cita en el ISSSTE",
+                "Comisión del plantel",
+            ]:
+                combo_motivo.set(motivo_inicial)
+            else:
+                combo_motivo.set("Sin motivo")
+            combo_motivo.pack(side="left", padx=2)
+
             seg_button = ctk.CTkSegmentedButton(
                 cont_derecho,
                 values=["Presente", "Ausente", "Retardo", "Justificado"],
-                # `fg_color` pinta las esquinas internas de los segmentos; si
-                # se deja el gris por defecto aparece una línea entre ellos.
                 fg_color="#F8F9FA",
                 selected_color="#8FBF9A",
                 selected_hover_color="#7BB389",
@@ -244,67 +547,51 @@ class AsistenciaView(ctk.CTkFrame):
                 corner_radius=10,
                 height=32,
                 font=fuente(10),
+                command=lambda val, pid=prof_id: self._actualizar_visibilidad_retardo(
+                    pid, val, reset_valores=True
+                ),
             )
-            seg_button.set("Presente")
+            seg_button.set(estatus_inicial)
             seg_button.pack(side="left", padx=5)
 
-            # Campo para minutos de retardo (RF-10)
-            ctk.CTkLabel(
-                cont_derecho, text="MIN", font=fuente_etiqueta(8),
-                text_color="#6B7280"
-            ).pack(side="left", padx=(8, 2))
-            entry_minutos = ctk.CTkEntry(
-                cont_derecho, width=56, placeholder_text="0",
-                fg_color=self.COLOR_ENTRY_BG, text_color="black", font=fuente_dato(10)
-            )
-            entry_minutos.insert(0, "0")
-            entry_minutos.pack(side="left", padx=2)
-
-            # Campo de justificación (RF-11, RF-12). Selector discreto: el
-            # bronce se reserva para acciones, no para campos de filtro.
-            combo_motivo = Dropdown(
-                cont_derecho, width=164, height=30,
-                values=["Sin motivo", "Cita en el ISSSTE", "Comisión del plantel"],
-                font=fuente(10), dropdown_font=fuente(10)
-            )
-            combo_motivo.pack(side="left", padx=2)
-
-            self.dict_widgets_estado[prof['id']] = {
+            self.dict_widgets_estado[prof_id] = {
                 "estatus": seg_button,
+                "frame_retardo": frame_retardo,
                 "minutos": entry_minutos,
-                "motivo": combo_motivo
+                "motivo": combo_motivo,
             }
 
+            self._actualizar_visibilidad_retardo(
+                prof_id, estatus_inicial, reset_valores=False
+            )
+
     def obtener_datos_para_guardar(self):
-        sesion_texto = self.combo_sesion.get()
-        fecha = self.entry_fecha.get().strip()
-        momento_texto = self.combo_momento.get()
-
-        if not fecha:
-            messagebox.showwarning("Atención", "Por favor ingresa o selecciona una fecha válida.")
+        filtros = self.obtener_filtros_actuales()
+        if not filtros:
             return None
-
-        id_sesion = 1
-        if "2" in sesion_texto:
-            id_sesion = 2
 
         registros = {}
         for prof_id, dict_w in self.dict_widgets_estado.items():
+            estado = dict_w["estatus"].get()
             min_val = 0
-            try:
-                min_val = int(dict_w["minutos"].get().strip())
-            except ValueError:
-                min_val = 0
+            motivo_val = "Sin motivo"
+
+            if estado == "Retardo":
+                try:
+                    min_val = max(0, int(dict_w["minutos"].get().strip()))
+                except ValueError:
+                    min_val = 0
+                motivo_val = dict_w["motivo"].get()
 
             registros[prof_id] = {
-                "estado": dict_w["estatus"].get(),
+                "estado": estado,
                 "minutos": min_val,
-                "motivo": dict_w["motivo"].get()
+                "motivo": motivo_val,
             }
 
         return {
-            "id_clase": id_sesion,
-            "fecha": fecha,
-            "momento": momento_texto,
-            "registros": registros
+            "id_sesion": filtros["id_sesion"],
+            "fecha": filtros["fecha"],
+            "momento": filtros["momento"],
+            "registros": registros,
         }
