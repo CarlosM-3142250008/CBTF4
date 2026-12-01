@@ -26,8 +26,10 @@ class Database_connection:
                 host=self.config.get('host', 'localhost'),
                 user=self.config.get('user', 'postgres'),
                 password=str(self.config.get('password', '')),
-                dbname=self.config.get('database', 'CBTF'),
-                port=self.config.get('port', 5432)
+                dbname=self.config.get('dbname') or self.config.get('database', 'neondb'),
+                port=self.config.get('port', 5432),
+                sslmode=self.config.get('sslmode', 'require'),
+                connect_timeout=10
             )
             return conexion
         except Exception as e:
