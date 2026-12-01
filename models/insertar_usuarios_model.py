@@ -1,5 +1,6 @@
 from models.database_connection import Database_connection
 
+
 class UsuarioGestionModel:
     def __init__(self):
         self.db = Database_connection()
@@ -18,9 +19,13 @@ class UsuarioGestionModel:
         """
         return self.db.ejecutar_consulta(query) or []
 
-    def existe_nombre_usuario(self, usuario_str):
-        query = 'SELECT id_usuario FROM "CBTF".usuarios WHERE usuario = %s;'
-        res = self.db.ejecutar_consulta(query, (usuario_str,))
+    def existe_nombre_usuario(self, usuario_str, excluir_id_usuario=None):
+        if excluir_id_usuario is not None:
+            query = 'SELECT id_usuario FROM "CBTF".usuarios WHERE usuario = %s AND id_usuario <> %s;'
+            res = self.db.ejecutar_consulta(query, (usuario_str, excluir_id_usuario))
+        else:
+            query = 'SELECT id_usuario FROM "CBTF".usuarios WHERE usuario = %s;'
+            res = self.db.ejecutar_consulta(query, (usuario_str,))
         return len(res) > 0 if res else False
 
     def registrar_usuario(self, nombre, ape_pat, ape_mat, usuario, pass_hash, id_rol):
@@ -45,6 +50,50 @@ class UsuarioGestionModel:
             return False
         finally:
             conexion.close()
+
+    def actualizar_usuario(self, id_usuario, nombre, ape_pat, ape_mat, usuario, id_rol, pass_hash=None):
+        """Actualiza los datos de un usuario existente; conserva su contraseña si pass_hash es None o vacío."""
+        conexion = self.db.get_connection()
+        if not conexion:
+            return False
+        try:
+            with conexion.cursor() as cursor:
+                if pass_hash:
+                    query_update = """
+                        UPDATE "CBTF".usuarios
+                        SET nombre = %s,
+                            ape_pat = %s,
+                            ape_mat = %s,
+                            usuario = %s,
+                            id_rol = %s,
+                            pass_hash = %s
+                        WHERE id_usuario = %s;
+                    """
+                    params = (nombre, ape_pat, ape_mat, usuario, id_rol, pass_hash, id_usuario)
+                else:
+                    query_update = """
+                        UPDATE "CBTF".usuarios
+                        SET nombre = %s,
+                            ape_pat = %s,
+                            ape_mat = %s,
+                            usuario = %s,
+                            id_rol = %s
+                        WHERE id_usuario = %s;
+                    """
+                    params = (nombre, ape_pat, ape_mat, usuario, id_rol, id_usuario)
+
+                cursor.execute(query_update, params)
+                actualizados = cursor.rowcount
+                conexion.commit()
+                return actualizados > 0
+        except Exception as e:
+            print(f"Error actualizando usuario: {e}")
+            if conexion:
+                conexion.rollback()
+            return False
+        finally:
+            if conexion:
+                conexion.close()
 
     def eliminar_usuario(self, id_usuario):
         """Elimina un usuario por su ID. Devuelve True si se eliminó al menos un registro."""
