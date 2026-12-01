@@ -48,6 +48,10 @@ from views.ui_utils import (
 from views.time_picker import TimePicker
 
 
+TAB_PROGRAMADAS = "Programadas (Mes actual)"
+TAB_HISTORIA = "Historial de Convocatorias"
+
+
 class ConvocatoriasView(ctk.CTkFrame):
     def __init__(self, parent):
         super().__init__(parent, fg_color="transparent")
@@ -72,6 +76,8 @@ class ConvocatoriasView(ctk.CTkFrame):
 
         self._en_edicion = False
         self._convocatorias = []
+        self._historia_convocatorias = []
+        self._vista_lista_activa = TAB_PROGRAMADAS
         self._academias = []
         self._datos_cargados = False
         self._filtro_after_id = None
@@ -219,27 +225,30 @@ class ConvocatoriasView(ctk.CTkFrame):
         self.btn_cancelar_edicion.grid_remove()
 
         # ============================================================
-        # PANEL DERECHO: BÚSQUEDA, FILTROS E HISTORIAL
+        # PANEL DERECHO: BÚSQUEDA, FILTROS, ACTIVAS E HISTORIA
         # ============================================================
         self.frame_lista = ctk.CTkFrame(self, fg_color="white", corner_radius=18)
         self.frame_lista.grid(row=0, column=1, padx=(0, 0), pady=0, sticky="nsew")
-        self.frame_lista.grid_rowconfigure(2, weight=1)
+        self.frame_lista.grid_rowconfigure(3, weight=1)
         self.frame_lista.grid_columnconfigure(0, weight=1)
 
         encabezado = ctk.CTkFrame(self.frame_lista, fg_color="transparent")
         encabezado.grid(row=0, column=0, sticky="ew", padx=18, pady=(14, 6))
         encabezado.grid_columnconfigure(0, weight=1)
 
-        ctk.CTkLabel(
-            encabezado, text="HISTORIAL",
+        self.lbl_subtitulo_lista = ctk.CTkLabel(
+            encabezado, text="MES EN CURSO",
             font=fuente_etiqueta(8), text_color=COLOR_PRIMARIO
-        ).grid(row=0, column=0, sticky="w")
-        ctk.CTkLabel(
+        )
+        self.lbl_subtitulo_lista.grid(row=0, column=0, sticky="w")
+
+        self.lbl_titulo_lista = ctk.CTkLabel(
             encabezado, text="  Convocatorias Programadas",
             image=icono("calendar-days", 18, COLOR_PRIMARIO),
             compound="left",
             font=fuente_titulo(17), text_color="#333333"
-        ).grid(row=1, column=0, sticky="w")
+        )
+        self.lbl_titulo_lista.grid(row=1, column=0, sticky="w")
 
         self.lbl_contador = ctk.CTkLabel(
             encabezado, text="",
@@ -248,11 +257,35 @@ class ConvocatoriasView(ctk.CTkFrame):
         )
         self.lbl_contador.grid(row=1, column=1, sticky="e")
 
+        # Selector entre convocatorias vigentes del mes e Historia de Convocatorias
+        barra_tabs = ctk.CTkFrame(self.frame_lista, fg_color="transparent")
+        barra_tabs.grid(row=1, column=0, sticky="ew", padx=15, pady=(0, 6))
+        barra_tabs.grid_columnconfigure(0, weight=1)
+
+        self.seg_vista_lista = ctk.CTkSegmentedButton(
+            barra_tabs,
+            values=[TAB_PROGRAMADAS, TAB_HISTORIA],
+            fg_color="#F2F5F3",
+            selected_color=COLOR_PRIMARIO,
+            selected_hover_color=COLOR_PRIMARIO_HOVER,
+            unselected_color="#E5ECE7",
+            unselected_hover_color="#D7E3DB",
+            text_color="#1F2937",
+            text_color_disabled="#9CA3AF",
+            border_width=0,
+            corner_radius=10,
+            height=30,
+            font=fuente(10, "bold"),
+            command=self._cambiar_seccion_lista,
+        )
+        self.seg_vista_lista.set(TAB_PROGRAMADAS)
+        self.seg_vista_lista.grid(row=0, column=0, sticky="ew")
+
         self.frame_filtros = ctk.CTkFrame(
             self.frame_lista, fg_color="#F8FAF9", corner_radius=14,
             border_width=0, border_color="#E8EDEA"
         )
-        self.frame_filtros.grid(row=1, column=0, sticky="ew", padx=15, pady=(0, 8))
+        self.frame_filtros.grid(row=2, column=0, sticky="ew", padx=15, pady=(0, 8))
         self.frame_filtros.grid_columnconfigure(0, weight=1)
         self.frame_filtros.grid_columnconfigure(1, weight=0)
         self.frame_filtros.grid_columnconfigure(2, weight=0)
@@ -270,7 +303,7 @@ class ConvocatoriasView(ctk.CTkFrame):
 
         self.entry_fecha_filtro = ctk.CTkEntry(
             self.frame_filtros,
-            placeholder_text="Fecha evento (AAAA-MM-DD)",
+            placeholder_text="Fecha evento (AAAA-MM-DD o AAAA-MM)",
             fg_color="white", border_color=COLOR_INPUT_BORDER,
             text_color=self.COLOR_TEXT_INSIDE,
             placeholder_text_color="#8A8F98",
@@ -332,7 +365,42 @@ class ConvocatoriasView(ctk.CTkFrame):
         self.scroll_convocatorias = ctk.CTkScrollableFrame(
             self.frame_lista, fg_color="transparent"
         )
-        self.scroll_convocatorias.grid(row=2, column=0, sticky="nsew", padx=12, pady=(0, 12))
+        self.scroll_convocatorias.grid(row=3, column=0, sticky="nsew", padx=12, pady=(0, 12))
+
+    # ------------------------------------------------------------------
+    # Cambio entre Programadas (Mes actual) e Historia de Convocatorias
+    # ------------------------------------------------------------------
+    def _cambiar_seccion_lista(self, valor):
+        self._vista_lista_activa = valor
+        es_historia = valor == TAB_HISTORIA
+
+        if es_historia:
+            self.lbl_subtitulo_lista.configure(
+                text="ARCHIVO MENSUAL", text_color=COLOR_SECUNDARIO
+            )
+            self.lbl_titulo_lista.configure(
+                text="  Historia de Convocatorias",
+                image=icono("clock-3", 18, COLOR_SECUNDARIO),
+            )
+        else:
+            self.lbl_subtitulo_lista.configure(
+                text="MES EN CURSO", text_color=COLOR_PRIMARIO
+            )
+            self.lbl_titulo_lista.configure(
+                text="  Convocatorias Programadas",
+                image=icono("calendar-days", 18, COLOR_PRIMARIO),
+            )
+
+        self._aplicar_filtros()
+        self.desplazar_lista_al_inicio()
+
+    def ir_a_historia_convocatorias(self):
+        self.seg_vista_lista.set(TAB_HISTORIA)
+        self._cambiar_seccion_lista(TAB_HISTORIA)
+
+    def ir_a_convocatorias_programadas(self):
+        self.seg_vista_lista.set(TAB_PROGRAMADAS)
+        self._cambiar_seccion_lista(TAB_PROGRAMADAS)
 
     # ------------------------------------------------------------------
     # Catálogos y filtros
@@ -385,6 +453,11 @@ class ConvocatoriasView(ctk.CTkFrame):
             pass
 
     def _aplicar_filtros(self):
+        es_historia = self._vista_lista_activa == TAB_HISTORIA
+        fuente_datos = (
+            self._historia_convocatorias if es_historia else self._convocatorias
+        )
+
         consulta = self.entry_busqueda.get().strip()
         fecha_evento = self.entry_fecha_filtro.get().strip()
         orden = self.combo_orden.get()
@@ -392,7 +465,7 @@ class ConvocatoriasView(ctk.CTkFrame):
         academia = self.combo_academia_filtro.get()
 
         filtradas = []
-        for conv in self._convocatorias:
+        for conv in fuente_datos:
             if tipo not in ("Todos los tipos", "") and conv.get("tipo") != tipo:
                 continue
             if academia not in ("Todas las academias", "") and conv.get("academia") != academia:
@@ -409,33 +482,44 @@ class ConvocatoriasView(ctk.CTkFrame):
                 continue
             filtradas.append(conv)
 
+        campo_orden = "fecha_hora" if es_historia else "fecha_publicacion"
         filtradas.sort(
-            key=lambda c: parse_fecha(c.get("fecha_publicacion")) or datetime.min,
+            key=lambda c: parse_fecha(c.get(campo_orden)) or datetime.min,
             reverse=(orden != "Más antiguo"),
         )
 
-        self._renderizar_convocatorias(filtradas)
+        self._renderizar_convocatorias(filtradas, es_historia=es_historia)
 
-        total = len(self._convocatorias)
+        total = len(fuente_datos)
         mostradas = len(filtradas)
         self.lbl_contador.configure(text=f"{mostradas} de {total}")
+        etiqueta_seccion = "archivadas" if es_historia else "programadas"
         if mostradas == total:
-            self.lbl_resumen_filtros.configure(text="Mostrando todas las convocatorias.")
+            self.lbl_resumen_filtros.configure(
+                text=f"Mostrando todas las convocatorias {etiqueta_seccion}."
+            )
         else:
             self.lbl_resumen_filtros.configure(
                 text=f"Filtros activos: {mostradas} coincidencia{'s' if mostradas != 1 else ''}."
             )
 
-    def _renderizar_convocatorias(self, lista):
+    def _renderizar_convocatorias(self, lista, es_historia=False):
         for widget in self.scroll_convocatorias.winfo_children():
             widget.destroy()
 
+        fuente_datos = (
+            self._historia_convocatorias if es_historia else self._convocatorias
+        )
+
         if not lista:
-            mensaje = (
-                "No hay convocatorias programadas."
-                if not self._convocatorias
-                else "No hay convocatorias que coincidan con la búsqueda o los filtros."
-            )
+            if not fuente_datos:
+                mensaje = (
+                    "Aún no hay convocatorias archivadas de meses anteriores."
+                    if es_historia
+                    else "No hay convocatorias programadas para este mes."
+                )
+            else:
+                mensaje = "No hay convocatorias que coincidan con la búsqueda o los filtros."
             ctk.CTkLabel(
                 self.scroll_convocatorias,
                 text=mensaje,
@@ -445,7 +529,7 @@ class ConvocatoriasView(ctk.CTkFrame):
             return
 
         for conv in lista:
-            es_nuevo = es_reciente(conv.get("fecha_publicacion"))
+            es_nuevo = (not es_historia) and es_reciente(conv.get("fecha_publicacion"))
             paleta = paleta_tarjeta("azul")
             card = crear_tarjeta_tinte(self.scroll_convocatorias, "azul")
             if es_nuevo:
@@ -474,7 +558,11 @@ class ConvocatoriasView(ctk.CTkFrame):
                 top_frame, tipo.upper(), color=color_tipo, ancho=105
             ).grid(row=0, column=1, padx=(8, 0), sticky="e")
 
-            if es_nuevo:
+            if es_historia:
+                crear_badge(
+                    top_frame, "ARCHIVADA", color="#6B7280", ancho=82
+                ).grid(row=0, column=2, padx=(6, 0), sticky="e")
+            elif es_nuevo:
                 crear_badge(
                     top_frame, "NUEVO", color=COLOR_NUEVO, ancho=60
                 ).grid(row=0, column=2, padx=(6, 0), sticky="e")
@@ -526,7 +614,10 @@ class ConvocatoriasView(ctk.CTkFrame):
                 wraplength=510,
             ).pack(anchor="w", padx=12, pady=(4, 5))
 
-            if (self.puede_editar and self.on_editar) or (self.puede_eliminar and self.on_eliminar):
+            if (not es_historia) and (
+                (self.puede_editar and self.on_editar)
+                or (self.puede_eliminar and self.on_eliminar)
+            ):
                 footer = ctk.CTkFrame(card, fg_color="transparent")
                 footer.pack(fill="x", padx=12, pady=(0, 9))
 
@@ -707,11 +798,17 @@ class ConvocatoriasView(ctk.CTkFrame):
             self.scroll_convocatorias, filas=3, tono="azul", compacto=True
         )
 
-    def mostrar_convocatorias(self, lista):
-        nueva = list(lista or [])
-        if self._datos_cargados and nueva == self._convocatorias:
+    def mostrar_convocatorias(self, lista_activas, lista_historia=None):
+        nueva_activas = list(lista_activas or [])
+        nueva_historia = list(lista_historia or [])
+        if (
+            self._datos_cargados
+            and nueva_activas == self._convocatorias
+            and nueva_historia == self._historia_convocatorias
+        ):
             return
-        self._convocatorias = nueva
+        self._convocatorias = nueva_activas
+        self._historia_convocatorias = nueva_historia
         self._datos_cargados = True
         self._aplicar_filtros()
 

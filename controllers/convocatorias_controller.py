@@ -22,7 +22,7 @@ class ConvocatoriasController:
         self.view.btn_guardar.configure(command=self.guardar_convocatoria)
 
     def cargar_convocatorias(self):
-        """Muestra el esqueleto y consulta el historial sin bloquear el dibujo."""
+        """Muestra el esqueleto y consulta las convocatorias activas e históricas."""
         self._datos_cargados = False
         if self._carga_after_id is not None:
             try:
@@ -43,8 +43,9 @@ class ConvocatoriasController:
         academias = self.model.obtener_lista_academias()
         self.view.actualizar_opciones_academias(academias)
 
-        lista = self.model.obtener_convocatorias()
-        self.view.mostrar_convocatorias(lista)
+        lista_activas = self.model.obtener_convocatorias()
+        lista_historia = self.model.obtener_historia_convocatorias()
+        self.view.mostrar_convocatorias(lista_activas, lista_historia)
         self._datos_cargados = True
 
     def _validar_formulario(self, datos):

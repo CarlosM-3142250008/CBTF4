@@ -1,4 +1,6 @@
 from models.database_connection import Database_connection
+
+
 class DashboardModel:
     def __init__(self):
         self.db = Database_connection()
@@ -43,12 +45,13 @@ class DashboardModel:
         }
 
     def obtener_convocatorias_recientes(self):
-        """Obtiene las convocatorias ordenadas por fecha de publicación."""
+        """Obtiene las convocatorias del mes actual en adelante ordenadas por publicación."""
         query = """
             SELECT c.id_convocatoria, c.tipo_sesion AS tipo, a.nombre_academia AS academia,
                    c.fecha_hora_inicio AS fecha_hora, c.fecha_publicacion, c.orden_dia
             FROM "CBTF".convocatorias c
             JOIN "CBTF".academias a ON c.id_academia = a.id_academia
+            WHERE DATE_TRUNC('month', c.fecha_hora_inicio) >= DATE_TRUNC('month', CURRENT_DATE)
             ORDER BY c.fecha_publicacion DESC, c.id_convocatoria DESC;
         """
         return self.db.ejecutar_consulta(query) or []

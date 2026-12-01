@@ -28,14 +28,28 @@ class ConvocatoriaModel:
         return self.obtener_id_academia_por_nombre(nombre_academia)
 
     def obtener_convocatorias(self):
-        """Historial completo ordenado por fecha de publicación (más reciente primero)."""
+        """Convocatorias activas del mes en curso y meses futuros."""
         query = """
             SELECT c.id_convocatoria, c.tipo_sesion AS tipo, a.nombre_academia AS academia,
                    c.fecha_hora_inicio AS fecha_hora, c.fecha_publicacion,
                    c.orden_dia, c.documento_oficial
             FROM "CBTF".convocatorias c
             JOIN "CBTF".academias a ON c.id_academia = a.id_academia
+            WHERE DATE_TRUNC('month', c.fecha_hora_inicio) >= DATE_TRUNC('month', CURRENT_DATE)
             ORDER BY c.fecha_publicacion DESC, c.id_convocatoria DESC;
+        """
+        return self.db.ejecutar_consulta(query) or []
+
+    def obtener_historia_convocatorias(self):
+        """Convocatorias archivadas de meses anteriores al mes actual."""
+        query = """
+            SELECT c.id_convocatoria, c.tipo_sesion AS tipo, a.nombre_academia AS academia,
+                   c.fecha_hora_inicio AS fecha_hora, c.fecha_publicacion,
+                   c.orden_dia, c.documento_oficial
+            FROM "CBTF".convocatorias c
+            JOIN "CBTF".academias a ON c.id_academia = a.id_academia
+            WHERE DATE_TRUNC('month', c.fecha_hora_inicio) < DATE_TRUNC('month', CURRENT_DATE)
+            ORDER BY c.fecha_hora_inicio DESC, c.id_convocatoria DESC;
         """
         return self.db.ejecutar_consulta(query) or []
 
