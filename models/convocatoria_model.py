@@ -1,5 +1,6 @@
 from models.database_connection import Database_connection
 
+
 class ConvocatoriaModel:
     def __init__(self):
         self.db = Database_connection()
@@ -8,7 +9,7 @@ class ConvocatoriaModel:
         """Devuelve los nombres de todas las academias registradas en PostgreSQL."""
         query = 'SELECT nombre_academia FROM "CBTF".academias ORDER BY id_academia ASC;'
         res = self.db.ejecutar_consulta(query) or []
-        return [r['nombre_academia'] for r in res]
+        return [r["nombre_academia"] for r in res]
 
     def obtener_academias_con_id(self):
         """Devuelve id y nombre de las academias para mapear los desplegables."""
@@ -16,15 +17,15 @@ class ConvocatoriaModel:
         return self.db.ejecutar_consulta(query) or []
 
     def obtener_id_academia_por_nombre(self, nombre_academia):
+        if not nombre_academia:
+            return None
         query = 'SELECT id_academia FROM "CBTF".academias WHERE nombre_academia = %s;'
         res = self.db.ejecutar_consulta(query, (nombre_academia,))
-        return res[0]['id_academia'] if res else 1
+        return res[0]["id_academia"] if res else None
 
     def obtener_id_academia_opcional(self, nombre_academia):
         """Devuelve el id de la academia o None si no es una academia válida."""
-        query = 'SELECT id_academia FROM "CBTF".academias WHERE nombre_academia = %s;'
-        res = self.db.ejecutar_consulta(query, (nombre_academia,))
-        return res[0]['id_academia'] if res else None
+        return self.obtener_id_academia_por_nombre(nombre_academia)
 
     def obtener_convocatorias(self):
         """Historial completo ordenado por fecha de publicación (más reciente primero)."""
@@ -39,6 +40,9 @@ class ConvocatoriaModel:
         return self.db.ejecutar_consulta(query) or []
 
     def crear_convocatoria(self, tipo_sesion, id_academia, fecha_hora_inicio, orden_dia, documento_oficial=""):
+        if not id_academia:
+            return False
+
         conexion = self.db.get_connection()
         if not conexion:
             return False
@@ -48,7 +52,7 @@ class ConvocatoriaModel:
                 query_max_id = 'SELECT COALESCE(MAX(id_convocatoria), 0) + 1 AS next_id FROM "CBTF".convocatorias;'
                 cursor.execute(query_max_id)
                 res_max = cursor.fetchone()
-                next_id = res_max['next_id'] if isinstance(res_max, dict) else res_max[0]
+                next_id = res_max["next_id"] if isinstance(res_max, dict) else res_max[0]
 
                 query_insert = """
                     INSERT INTO "CBTF".convocatorias
@@ -56,21 +60,37 @@ class ConvocatoriaModel:
                          orden_dia, documento_oficial, fecha_publicacion)
                     VALUES (%s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP);
                 """
-                cursor.execute(query_insert, (next_id, tipo_sesion, id_academia, fecha_hora_inicio, orden_dia, documento_oficial))
+                cursor.execute(
+                    query_insert,
+                    (next_id, tipo_sesion, id_academia, fecha_hora_inicio, orden_dia, documento_oficial),
+                )
                 conexion.commit()
                 return True
         except Exception as e:
             print(f"--> Error al insertar convocatoria: {e}")
             if conexion:
-                conexion.rollback()
+                try:
+                    conexion.rollback()
+                except Exception:
+                    pass
             return False
         finally:
             if conexion:
                 conexion.close()
 
-    def actualizar_convocatoria(self, id_convocatoria, tipo_sesion, id_academia,
-                                fecha_hora_inicio, orden_dia, documento_oficial=""):
+    def actualizar_convocatoria(
+        self,
+        id_convocatoria,
+        tipo_sesion,
+        id_academia,
+        fecha_hora_inicio,
+        orden_dia,
+        documento_oficial="",
+    ):
         """Actualiza una convocatoria existente conservando su fecha de publicación."""
+        if not id_academia:
+            return False
+
         conexion = self.db.get_connection()
         if not conexion:
             return False
@@ -88,8 +108,14 @@ class ConvocatoriaModel:
                 """
                 cursor.execute(
                     query_update,
-                    (tipo_sesion, id_academia, fecha_hora_inicio, orden_dia,
-                     documento_oficial, id_convocatoria)
+                    (
+                        tipo_sesion,
+                        id_academia,
+                        fecha_hora_inicio,
+                        orden_dia,
+                        documento_oficial,
+                        id_convocatoria,
+                    ),
                 )
                 actualizados = cursor.rowcount
                 conexion.commit()
@@ -97,7 +123,10 @@ class ConvocatoriaModel:
         except Exception as e:
             print(f"--> Error al actualizar convocatoria: {e}")
             if conexion:
-                conexion.rollback()
+                try:
+                    conexion.rollback()
+                except Exception:
+                    pass
             return False
         finally:
             if conexion:
@@ -109,13 +138,20 @@ class ConvocatoriaModel:
             return False
         try:
             with conexion.cursor() as cursor:
-                cursor.execute('DELETE FROM "CBTF".convocatorias WHERE id_convocatoria = %s', (id_convocatoria,))
+                cursor.execute(
+                    'DELETE FROM "CBTF".convocatorias WHERE id_convocatoria = %s',
+                    (id_convocatoria,),
+                )
+                eliminados = cursor.rowcount
                 conexion.commit()
-                return True
+                return eliminados > 0
         except Exception as e:
             print(f"--> Error al eliminar convocatoria: {e}")
             if conexion:
-                conexion.rollback()
+                try:
+                    conexion.rollback()
+                except Exception:
+                    pass
             return False
         finally:
             if conexion:

@@ -1,7 +1,7 @@
 db_config = {
-    'host': 'localhost',
-    'user': 'postgres',
-    'password': '120809rt',
-    'database': 'CBTF',
-    'port': 5432
+    "host": "localhost",
+    "user": "postgres",
+    "password": "987654321",
+    "dbname": "CBTF",
+    "port": 5432,
 }

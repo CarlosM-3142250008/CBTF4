@@ -5,6 +5,78 @@ class AsistenciaModel:
     def __init__(self):
         self.db = Database_connection()
 
+    def obtener_convocatorias_vigentes(self):
+        """Devuelve convocatorias cuya fecha de inicio es hoy o posterior."""
+        query = """
+            SELECT
+                c.id_convocatoria,
+                c.tipo_sesion,
+                a.nombre_academia,
+                c.fecha_hora_inicio
+            FROM "CBTF".convocatorias c
+            JOIN "CBTF".academias a ON c.id_academia = a.id_academia
+            WHERE DATE(c.fecha_hora_inicio) >= CURRENT_DATE
+            ORDER BY c.fecha_hora_inicio ASC, c.id_convocatoria ASC;
+        """
+        return self.db.ejecutar_consulta(query) or []
+
+    def existe_convocatoria_en_fecha(self, fecha, id_sesion=None):
+        """Indica si existe al menos una convocatoria programada en la fecha (YYYY-MM-DD)."""
+        if not fecha:
+            return False
+
+        if id_sesion:
+            query = """
+                SELECT 1
+                FROM "CBTF".convocatorias
+                WHERE DATE(fecha_hora_inicio) = %s AND id_convocatoria = %s
+                LIMIT 1;
+            """
+            res = self.db.ejecutar_consulta(query, (fecha, id_sesion))
+            if res:
+                return True
+
+        query_dia = """
+            SELECT 1
+            FROM "CBTF".convocatorias
+            WHERE DATE(fecha_hora_inicio) = %s
+            LIMIT 1;
+        """
+        res_dia = self.db.ejecutar_consulta(query_dia, (fecha,))
+        return bool(res_dia)
+
+    def obtener_fechas_calendario(self, id_sesion=None):
+        """Devuelve fechas con asistencia registrada o convocatoria programada."""
+        fechas = set()
+
+        if id_sesion:
+            query_asist = """
+                SELECT DISTINCT fecha
+                FROM "CBTF".asistencias
+                WHERE id_sesion = %s;
+            """
+            filas_asist = self.db.ejecutar_consulta(query_asist, (id_sesion,)) or []
+            for fila in filas_asist:
+                val = fila.get("fecha") if isinstance(fila, dict) else fila[0]
+                if val:
+                    texto = val.strftime("%Y-%m-%d") if hasattr(val, "strftime") else str(val)[:10]
+                    if texto:
+                        fechas.add(texto)
+
+        query_conv = """
+            SELECT DISTINCT DATE(fecha_hora_inicio) AS fecha_conv
+            FROM "CBTF".convocatorias;
+        """
+        filas_conv = self.db.ejecutar_consulta(query_conv) or []
+        for fila in filas_conv:
+            val = fila.get("fecha_conv") if isinstance(fila, dict) else fila[0]
+            if val:
+                texto = val.strftime("%Y-%m-%d") if hasattr(val, "strftime") else str(val)[:10]
+                if texto:
+                    fechas.add(texto)
+
+        return fechas
+
     def obtener_docentes(self):
         query = """
             SELECT id_usuario AS id, CONCAT(nombre, ' ', ape_pat) AS nombre
@@ -13,32 +85,15 @@ class AsistenciaModel:
         """
         return self.db.ejecutar_consulta(query) or []
 
-    def obtener_fechas_reuniones(self, id_sesion):
-        """Devuelve un conjunto con las fechas (YYYY-MM-DD) donde hubo reunión/asistencia en la sesión."""
-        query = """
-            SELECT DISTINCT fecha
-            FROM "CBTF".asistencias
-            WHERE id_sesion = %s
-            ORDER BY fecha ASC;
-        """
-        filas = self.db.ejecutar_consulta(query, (id_sesion,)) or []
-        fechas = set()
-        for fila in filas:
-            val = fila.get("fecha") if isinstance(fila, dict) else fila[0]
-            if val is not None:
-                texto = val.strftime("%Y-%m-%d") if hasattr(val, "strftime") else str(val)[:10]
-                if texto:
-                    fechas.add(texto)
-        return fechas
-
     def obtener_asistencias_dia(self, id_sesion, fecha, momento):
         """Obtiene los registros guardados para una sesión, fecha y momento."""
         query = """
             SELECT id_usuario, estatus, minutos_retardo, motivo_justificacion
             FROM "CBTF".asistencias
-            WHERE id_sesion = %s AND fecha = %s AND momento = %s;
+            WHERE fecha = %s AND momento = %s
+            ORDER BY id_asistencia ASC;
         """
-        filas = self.db.ejecutar_consulta(query, (id_sesion, fecha, momento)) or []
+        filas = self.db.ejecutar_consulta(query, (fecha, momento)) or []
         mapa = {}
         for fila in filas:
             if isinstance(fila, dict):
@@ -95,6 +150,9 @@ class AsistenciaModel:
         motivo_justificacion="Sin motivo",
         conexion=None,
     ):
+        if not id_sesion:
+            return False
+
         conexion_propia = conexion is None
         if conexion_propia:
             conexion = self.db.get_connection()
@@ -159,7 +217,8 @@ class AsistenciaModel:
                         ),
                     )
 
-                conexion.commit()
+                if conexion_propia:
+                    conexion.commit()
                 return True
         except Exception as e:
             print(f"--> Error al guardar asistencia en BD: {e}")
@@ -174,6 +233,9 @@ class AsistenciaModel:
                 conexion.close()
 
     def guardar_asistencias(self, registros, id_sesion, fecha, momento="Inicio de Sesión"):
+        if not id_sesion or not registros:
+            return 0
+
         conexion = self.db.get_connection()
         if not conexion:
             return 0
@@ -196,6 +258,18 @@ class AsistenciaModel:
                     conexion=conexion,
                 ):
                     guardados += 1
+
+            if guardados > 0:
+                conexion.commit()
+            else:
+                conexion.rollback()
             return guardados
+        except Exception as e:
+            print(f"--> Error general al guardar asistencias: {e}")
+            try:
+                conexion.rollback()
+            except Exception:
+                pass
+            return 0
         finally:
             conexion.close()

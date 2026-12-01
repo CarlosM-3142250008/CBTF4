@@ -42,7 +42,6 @@ from views.ui_utils import (
     formatear_fecha_hora,
     limpiar_entry,
     coincide_busqueda,
-    normalizar_texto,
     paleta_tarjeta,
     parse_fecha,
 )
@@ -65,7 +64,6 @@ class ConvocatoriasView(ctk.CTkFrame):
 
         self.fecha_seleccionada = datetime.now().strftime("%Y-%m-%d")
 
-        # Permisos y callbacks administrados por el DashboardController.
         self.puede_eliminar = False
         self.puede_editar = False
         self.on_eliminar = None
@@ -100,7 +98,6 @@ class ConvocatoriasView(ctk.CTkFrame):
         )
         self.lbl_titulo_form.pack(anchor="w")
 
-        # Tipo de Sesión
         ctk.CTkLabel(
             self.frame_form, text="TIPO DE SESIÓN",
             font=fuente_etiqueta(9), text_color="#4B5563"
@@ -111,7 +108,6 @@ class ConvocatoriasView(ctk.CTkFrame):
         )
         self.combo_tipo.pack(fill="x", padx=20, pady=(0, 5))
 
-        # Catálogo de Academia / Destinatario (Dinámico)
         ctk.CTkLabel(
             self.frame_form, text="ACADEMIA / DESTINATARIO",
             font=fuente_etiqueta(9), text_color="#4B5563"
@@ -123,7 +119,6 @@ class ConvocatoriasView(ctk.CTkFrame):
         )
         self.combo_academia.pack(fill="x", padx=20, pady=(0, 5))
 
-        # Fecha y Hora
         self.frame_fechas = ctk.CTkFrame(self.frame_form, fg_color="transparent")
         self.frame_fechas.pack(fill="x", padx=20, pady=(2, 4))
         self.frame_fechas.grid_columnconfigure((0, 1), weight=1)
@@ -161,7 +156,6 @@ class ConvocatoriasView(ctk.CTkFrame):
         self.hora_picker = TimePicker(self.frame_fechas, initial="10:00")
         self.hora_picker.grid(row=1, column=1, padx=(5, 0), sticky="ew")
 
-        # Documento Oficial / Acta (RF-13)
         ctk.CTkLabel(
             self.frame_form, text="DOCUMENTO OFICIAL / ACTA (OPCIONAL)",
             font=fuente_etiqueta(9), text_color="#4B5563"
@@ -185,7 +179,6 @@ class ConvocatoriasView(ctk.CTkFrame):
             font=fuente(10, "italic"), text_color=COLOR_SECUNDARIO
         ).pack(anchor="w", padx=20, pady=(0, 3))
 
-        # Orden del día
         ctk.CTkLabel(
             self.frame_form, text="ORDEN DEL DÍA",
             font=fuente_etiqueta(9), text_color="#4B5563"
@@ -200,8 +193,6 @@ class ConvocatoriasView(ctk.CTkFrame):
         )
         self.txt_orden_dia.pack(fill="x", padx=20, pady=(0, 6))
 
-        # Acciones en una sola fila: el botón de cancelar aparece a la derecha
-        # solo durante la edición, sin empujar el botón principal fuera del panel.
         acciones_form = ctk.CTkFrame(self.frame_form, fg_color="transparent")
         acciones_form.pack(fill="x", padx=20, pady=(0, 8))
         acciones_form.grid_columnconfigure(0, weight=1)
@@ -257,7 +248,6 @@ class ConvocatoriasView(ctk.CTkFrame):
         )
         self.lbl_contador.grid(row=1, column=1, sticky="e")
 
-        # Barra de búsqueda y filtros
         self.frame_filtros = ctk.CTkFrame(
             self.frame_lista, fg_color="#F8FAF9", corner_radius=14,
             border_width=0, border_color="#E8EDEA"
@@ -278,7 +268,6 @@ class ConvocatoriasView(ctk.CTkFrame):
         self.entry_busqueda.grid(row=0, column=0, columnspan=3, padx=10, pady=(9, 4), sticky="ew")
         self.entry_busqueda.bind("<KeyRelease>", lambda _evento: self._programar_filtros())
 
-        # Fecha de evento + calendario
         self.entry_fecha_filtro = ctk.CTkEntry(
             self.frame_filtros,
             placeholder_text="Fecha evento (AAAA-MM-DD)",
@@ -352,6 +341,10 @@ class ConvocatoriasView(ctk.CTkFrame):
         """Puebla los desplegables con las academias provenientes de la BD."""
         self._academias = list(lista_academias or [])
         if not self._academias:
+            self.combo_academia.configure(values=["Sin academias"])
+            self.combo_academia.set("Sin academias")
+            self.combo_academia_filtro.configure(values=["Todas las academias"])
+            self.combo_academia_filtro.set("Todas las academias")
             return
 
         academia_actual = self.combo_academia.get()
@@ -376,7 +369,6 @@ class ConvocatoriasView(ctk.CTkFrame):
         self._aplicar_filtros()
 
     def _programar_filtros(self):
-        """Agrupa las pulsaciones para no reconstruir la lista en cada tecla."""
         if self._filtro_after_id is not None:
             try:
                 self.after_cancel(self._filtro_after_id)
@@ -401,25 +393,25 @@ class ConvocatoriasView(ctk.CTkFrame):
 
         filtradas = []
         for conv in self._convocatorias:
-            if tipo not in ("Todos los tipos", "") and conv.get('tipo') != tipo:
+            if tipo not in ("Todos los tipos", "") and conv.get("tipo") != tipo:
                 continue
-            if academia not in ("Todas las academias", "") and conv.get('academia') != academia:
+            if academia not in ("Todas las academias", "") and conv.get("academia") != academia:
                 continue
-            if not fecha_coincide(conv.get('fecha_hora'), fecha_evento):
+            if not fecha_coincide(conv.get("fecha_hora"), fecha_evento):
                 continue
             if not coincide_busqueda(
                 consulta,
-                conv.get('academia'),
-                conv.get('tipo'),
-                conv.get('orden_dia'),
-                conv.get('documento_oficial'),
+                conv.get("academia"),
+                conv.get("tipo"),
+                conv.get("orden_dia"),
+                conv.get("documento_oficial"),
             ):
                 continue
             filtradas.append(conv)
 
         filtradas.sort(
-            key=lambda c: parse_fecha(c.get('fecha_publicacion')) or datetime.min,
-            reverse=(orden != "Más antiguo")
+            key=lambda c: parse_fecha(c.get("fecha_publicacion")) or datetime.min,
+            reverse=(orden != "Más antiguo"),
         )
 
         self._renderizar_convocatorias(filtradas)
@@ -448,12 +440,12 @@ class ConvocatoriasView(ctk.CTkFrame):
                 self.scroll_convocatorias,
                 text=mensaje,
                 font=fuente(11),
-                text_color=COLOR_TEXTO_SUAVE
+                text_color=COLOR_TEXTO_SUAVE,
             ).pack(pady=24)
             return
 
         for conv in lista:
-            es_nuevo = es_reciente(conv.get('fecha_publicacion'))
+            es_nuevo = es_reciente(conv.get("fecha_publicacion"))
             paleta = paleta_tarjeta("azul")
             card = crear_tarjeta_tinte(self.scroll_convocatorias, "azul")
             if es_nuevo:
@@ -466,17 +458,17 @@ class ConvocatoriasView(ctk.CTkFrame):
 
             ctk.CTkLabel(
                 top_frame,
-                text="  " + (conv.get('academia') or "General"),
+                text="  " + (conv.get("academia") or "General"),
                 image=icono("school", 15, paleta["acento"]),
                 compound="left",
                 font=fuente_titulo(13),
                 text_color=COLOR_PRIMARIO,
                 anchor="w",
                 justify="left",
-                wraplength=300
+                wraplength=300,
             ).grid(row=0, column=0, sticky="w")
 
-            tipo = conv.get('tipo') or "—"
+            tipo = conv.get("tipo") or "—"
             color_tipo = COLOR_SECUNDARIO if tipo == "Extraordinaria" else "#6B7280"
             crear_badge(
                 top_frame, tipo.upper(), color=color_tipo, ancho=105
@@ -497,7 +489,7 @@ class ConvocatoriasView(ctk.CTkFrame):
                 compound="left",
                 font=fuente_titulo(11),
                 text_color=COLOR_TEXTO,
-                anchor="w"
+                anchor="w",
             ).pack(anchor="w")
 
             ctk.CTkLabel(
@@ -507,10 +499,10 @@ class ConvocatoriasView(ctk.CTkFrame):
                 compound="left",
                 font=fuente_dato(9),
                 text_color=COLOR_TEXTO_SUAVE,
-                anchor="w"
+                anchor="w",
             ).pack(anchor="w")
 
-            if conv.get('documento_oficial'):
+            if conv.get("documento_oficial"):
                 ctk.CTkLabel(
                     card,
                     text=f"  Acta / Doc. oficial: {conv['documento_oficial']}",
@@ -518,10 +510,10 @@ class ConvocatoriasView(ctk.CTkFrame):
                     compound="left",
                     font=fuente_dato(10),
                     text_color="#2B7BB9",
-                    anchor="w"
+                    anchor="w",
                 ).pack(anchor="w", padx=12, pady=(3, 0))
 
-            orden_limpio = str(conv.get('orden_dia') or "—").replace('\\n', '\n')
+            orden_limpio = str(conv.get("orden_dia") or "—").replace("\\n", "\n")
             ctk.CTkLabel(
                 card,
                 text=f"  Orden del día:\n{orden_limpio}",
@@ -531,7 +523,7 @@ class ConvocatoriasView(ctk.CTkFrame):
                 text_color=COLOR_TEXTO_SUAVE,
                 justify="left",
                 anchor="w",
-                wraplength=510
+                wraplength=510,
             ).pack(anchor="w", padx=12, pady=(4, 5))
 
             if (self.puede_editar and self.on_editar) or (self.puede_eliminar and self.on_eliminar):
@@ -541,13 +533,13 @@ class ConvocatoriasView(ctk.CTkFrame):
                 if self.puede_editar and self.on_editar:
                     crear_boton_editar(
                         footer,
-                        lambda c=conv: self.on_editar(c)
+                        lambda c=conv: self.on_editar(c),
                     ).pack(side="right", padx=(6, 0))
 
                 if self.puede_eliminar and self.on_eliminar:
                     crear_boton_eliminar(
                         footer,
-                        lambda cid=conv.get('id_convocatoria'): self.on_eliminar(cid)
+                        lambda cid=conv.get("id_convocatoria"): self.on_eliminar(cid),
                     ).pack(side="right")
 
     # ------------------------------------------------------------------
@@ -567,15 +559,15 @@ class ConvocatoriasView(ctk.CTkFrame):
             text="  Guardar cambios",
             image=icono("save", 16, "#FFFFFF"),
             fg_color=COLOR_PRIMARIO,
-            hover_color=COLOR_PRIMARIO_HOVER
+            hover_color=COLOR_PRIMARIO_HOVER,
         )
         self.btn_cancelar_edicion.grid()
 
-        tipo = convocatoria.get('tipo')
+        tipo = convocatoria.get("tipo")
         if tipo:
             self.combo_tipo.set(tipo)
 
-        academia = convocatoria.get('academia')
+        academia = convocatoria.get("academia")
         if academia:
             valores = list(self.combo_academia.cget("values"))
             if academia not in valores:
@@ -583,7 +575,7 @@ class ConvocatoriasView(ctk.CTkFrame):
                 self.combo_academia.configure(values=valores)
             self.combo_academia.set(academia)
 
-        fecha_hora = parse_fecha(convocatoria.get('fecha_hora'))
+        fecha_hora = parse_fecha(convocatoria.get("fecha_hora"))
         if fecha_hora:
             self.fecha_seleccionada = fecha_hora.strftime("%Y-%m-%d")
             self._escribir_entry(self.entry_fecha, self.fecha_seleccionada)
@@ -594,11 +586,11 @@ class ConvocatoriasView(ctk.CTkFrame):
 
         self._escribir_entry(
             self.entry_doc_oficial,
-            convocatoria.get('documento_oficial') or ""
+            convocatoria.get("documento_oficial") or "",
         )
 
         self.txt_orden_dia.delete("1.0", "end")
-        self.txt_orden_dia.insert("1.0", convocatoria.get('orden_dia') or "")
+        self.txt_orden_dia.insert("1.0", convocatoria.get("orden_dia") or "")
 
         try:
             self.entry_fecha.focus_set()
@@ -616,7 +608,7 @@ class ConvocatoriasView(ctk.CTkFrame):
             text="  Emitir Convocatoria",
             image=icono("send", 16, "#FFFFFF"),
             fg_color=COLOR_SECUNDARIO,
-            hover_color=COLOR_SECUNDARIO_HOVER
+            hover_color=COLOR_SECUNDARIO_HOVER,
         )
         self.btn_cancelar_edicion.grid_remove()
         self.limpiar_formulario()
@@ -737,7 +729,7 @@ class ConvocatoriasView(ctk.CTkFrame):
             "hora": hora_seleccionada,
             "fecha_hora": f"{fecha_normalizada} {hora_seleccionada}",
             "orden": self.txt_orden_dia.get("1.0", "end-1c").strip(),
-            "doc_oficial": self.entry_doc_oficial.get().strip()
+            "doc_oficial": self.entry_doc_oficial.get().strip(),
         }
 
     def limpiar_formulario(self):

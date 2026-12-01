@@ -13,7 +13,6 @@ class ConvocatoriasController:
         self._carga_after_id = None
         self._datos_cargados = False
 
-        # La vista dibuja las acciones administrativas únicamente para el administrador.
         self.view.puede_eliminar = self.es_admin
         self.view.puede_editar = self.es_admin
         self.view.on_eliminar = self.eliminar_convocatoria
@@ -49,10 +48,10 @@ class ConvocatoriasController:
         self._datos_cargados = True
 
     def _validar_formulario(self, datos):
-        if not datos['orden'] or not datos['fecha'] or not datos['hora']:
+        if not datos["orden"] or not datos["fecha"] or not datos["hora"]:
             messagebox.showwarning(
                 "Campos vacíos",
-                "Por favor completa la fecha, hora y el orden del día."
+                "Por favor completa la fecha, hora y el orden del día.",
             )
             return False
 
@@ -61,7 +60,7 @@ class ConvocatoriasController:
         except ValueError:
             messagebox.showwarning(
                 "Formato inválido",
-                "La fecha debe tener el formato AAAA-MM-DD y la hora HH:MM (24 horas)."
+                "La fecha debe tener el formato AAAA-MM-DD y la hora HH:MM (24 horas).",
             )
             return False
         return True
@@ -71,28 +70,35 @@ class ConvocatoriasController:
         if not self._validar_formulario(datos):
             return
 
-        id_academia = self.model.obtener_id_academia_por_nombre(datos['academia'])
+        id_academia = self.model.obtener_id_academia_por_nombre(datos["academia"])
+        if not id_academia:
+            messagebox.showwarning(
+                "Academia no válida",
+                "Selecciona una academia registrada antes de guardar la convocatoria.",
+            )
+            return
+
         timestamp_inicio = f"{datos['fecha']} {datos['hora']}:00"
 
         if self.id_convocatoria_edicion is not None:
             exito = self.model.actualizar_convocatoria(
                 id_convocatoria=self.id_convocatoria_edicion,
-                tipo_sesion=datos['tipo'],
+                tipo_sesion=datos["tipo"],
                 id_academia=id_academia,
                 fecha_hora_inicio=timestamp_inicio,
-                orden_dia=datos['orden'],
-                documento_oficial=datos['doc_oficial']
+                orden_dia=datos["orden"],
+                documento_oficial=datos["doc_oficial"],
             )
             mensaje_exito = "La convocatoria se actualizó correctamente."
             titulo_exito = "Convocatoria actualizada"
             mensaje_error = "No se pudo actualizar la convocatoria en la base de datos."
         else:
             exito = self.model.crear_convocatoria(
-                tipo_sesion=datos['tipo'],
+                tipo_sesion=datos["tipo"],
                 id_academia=id_academia,
                 fecha_hora_inicio=timestamp_inicio,
-                orden_dia=datos['orden'],
-                documento_oficial=datos['doc_oficial']
+                orden_dia=datos["orden"],
+                documento_oficial=datos["doc_oficial"],
             )
             mensaje_exito = "¡Convocatoria emitida correctamente!"
             titulo_exito = "Éxito"
@@ -112,12 +118,12 @@ class ConvocatoriasController:
         if not self.es_admin:
             messagebox.showwarning(
                 "Acceso restringido",
-                "Solo el administrador puede editar convocatorias."
+                "Solo el administrador puede editar convocatorias.",
             )
             return
 
         try:
-            id_convocatoria = convocatoria['id_convocatoria']
+            id_convocatoria = convocatoria["id_convocatoria"]
         except (KeyError, TypeError):
             messagebox.showerror("Error", "No se pudieron obtener los datos de la convocatoria.")
             return
@@ -134,13 +140,13 @@ class ConvocatoriasController:
         if not self.es_admin:
             messagebox.showwarning(
                 "Acceso restringido",
-                "Solo el administrador puede eliminar convocatorias."
+                "Solo el administrador puede eliminar convocatorias.",
             )
             return
 
         if not messagebox.askyesno(
             "Eliminar convocatoria",
-            "¿Deseas eliminar esta convocatoria?\n\nEsta acción no se puede deshacer."
+            "¿Deseas eliminar esta convocatoria?\n\nEsta acción no se puede deshacer.",
         ):
             return
 
@@ -152,5 +158,5 @@ class ConvocatoriasController:
         else:
             messagebox.showerror(
                 "Error",
-                "No se pudo eliminar la convocatoria. Revisa la consola para ver el detalle."
+                "No se pudo eliminar la convocatoria (puede tener registros asociados). Revisa la consola para ver el detalle.",
             )
