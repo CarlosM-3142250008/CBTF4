@@ -7,6 +7,7 @@ class AsistenciaController:
         self.view = view
         self.model = AsistenciaModel()
         self._carga_after_id = None
+        self._datos_cargados = False
 
         self.view.on_seleccionar_fecha = self._al_cambiar_filtro_o_fecha
         self.view.on_cambiar_filtro = self._al_cambiar_filtro_o_fecha
@@ -22,6 +23,8 @@ class AsistenciaController:
         filtros = self.view.obtener_filtros_actuales()
         if not filtros:
             return
+
+        self._datos_cargados = False
 
         if self._carga_after_id is not None:
             try:
@@ -56,6 +59,7 @@ class AsistenciaController:
             fecha=filtros["fecha"],
             momento=filtros["momento"],
         )
+        self._datos_cargados = True
 
     def guardar_asistencia(self):
         datos = self.view.obtener_datos_para_guardar()

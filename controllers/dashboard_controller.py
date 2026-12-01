@@ -39,6 +39,8 @@ class DashboardController:
         self.controller_asistencia = None
         self.controller_usuarios = None
         self._panel_after_id = None
+        self._modulo_actual = "dashboard"
+        self._datos_panel_cargados = False
 
         # Cargar datos iniciales del Panel Principal
         self.cargar_datos_panel_principal()
@@ -146,6 +148,7 @@ class DashboardController:
                 pass
             self._panel_after_id = None
 
+        self._datos_panel_cargados = False
         self.view.mostrar_cargando_panel()
         self._panel_after_id = self.view.after(50, self._cargar_datos_panel_principal)
 
@@ -164,32 +167,99 @@ class DashboardController:
         self.view.actualizar_kpis(kpis)
         self.view.mostrar_convocatorias(convocatorias)
         self.view.mostrar_avisos(avisos)
+        self._datos_panel_cargados = True
 
-    def mostrar_dashboard(self):
-        """Regresa al panel principal ocultando cualquier submódulo activo."""
-        self.view.marcar_nav("dashboard")
-        self.view.mostrar_pantalla_dashboard()
-        self.cargar_datos_panel_principal()
+    def _cancelar_cargas_pendientes(self, excepto=None):
+        """Cancela consultas de módulos que ya no están visibles."""
+        for clave, controlador in (
+            ("convocatorias", self.controller_convocatorias),
+            ("materiales", self.controller_avisos_mat),
+            ("asistencia", self.controller_asistencia),
+            ("usuarios", self.controller_usuarios),
+        ):
+            if controlador is None or clave == excepto:
+                continue
+            after_id = getattr(controlador, "_carga_after_id", None)
+            if after_id is not None:
+                try:
+                    controlador.view.after_cancel(after_id)
+                except Exception:
+                    pass
+                controlador._carga_after_id = None
+
+        if excepto != "dashboard" and self._panel_after_id is not None:
+            try:
+                self.view.after_cancel(self._panel_after_id)
+            except Exception:
+                pass
+            self._panel_after_id = None
+
+    def _programar_refresco_panel(self):
+        """Refresca el panel sin esqueletos para no hacer parpadear el contenido."""
+        if self._panel_after_id is not None:
+            try:
+                self.view.after_cancel(self._panel_after_id)
+            except Exception:
+                pass
+        self._panel_after_id = self.view.after(1, self._cargar_datos_panel_principal)
+
+    def _desplazar_panel_al_inicio(self):
         try:
             self.view.scroll_content._parent_canvas.yview_moveto(0)
         except Exception:
             pass
 
+    def mostrar_dashboard(self):
+        """Regresa al panel principal sin recargarlo si ya está visible."""
+        if self._modulo_actual == "dashboard":
+            self.view.mostrar_pantalla_dashboard()
+            self._desplazar_panel_al_inicio()
+            return
+
+        self._cancelar_cargas_pendientes(excepto="dashboard")
+        self._modulo_actual = "dashboard"
+        self.view.marcar_nav("dashboard")
+        self.view.mostrar_pantalla_dashboard()
+
+        if self._datos_panel_cargados:
+            # Refresco silencioso: conserva las tarjetas visibles y solo las
+            # reconstruye si los datos realmente cambiaron.
+            self._programar_refresco_panel()
+        else:
+            self.cargar_datos_panel_principal()
+        self._desplazar_panel_al_inicio()
+
     def mostrar_convocatorias(self):
+        if self._modulo_actual == "convocatorias":
+            return
+
+        self._cancelar_cargas_pendientes(excepto="convocatorias")
         self.view.marcar_nav("convocatorias")
         self.view.actualizar_titulo_header("Gestión de Convocatorias", "calendar-days")
         self._crear_modulo_convocatorias()
+        self._modulo_actual = "convocatorias"
         self.view.cambiar_vista_modulo(self.vista_convocatorias)
-        self.controller_convocatorias.cargar_convocatorias()
-        self.vista_convocatorias.after_idle(self.vista_convocatorias.desplazar_lista_al_inicio)
+
+        if not self.controller_convocatorias._datos_cargados:
+            self.controller_convocatorias.cargar_convocatorias()
+            self.vista_convocatorias.after_idle(
+                self.vista_convocatorias.desplazar_lista_al_inicio
+            )
 
     def mostrar_avisos_materiales(self):
+        if self._modulo_actual == "materiales":
+            return
+
+        self._cancelar_cargas_pendientes(excepto="materiales")
         self.view.marcar_nav("materiales")
         self.view.actualizar_titulo_header("Avisos y Recursos Materiales", "folder-open")
         self._crear_modulo_avisos_materiales()
+        self._modulo_actual = "materiales"
         self.view.cambiar_vista_modulo(self.vista_avisos_mat)
-        self.controller_avisos_mat.cargar_datos()
-        self.vista_avisos_mat.after_idle(self.vista_avisos_mat.ir_a_avisos)
+
+        if not self.controller_avisos_mat._datos_cargados:
+            self.controller_avisos_mat.cargar_datos()
+            self.vista_avisos_mat.after_idle(self.vista_avisos_mat.ir_a_avisos)
 
     def mostrar_asistencia(self):
         """Módulo exclusivo del Jefe de Academia (rol 1)."""
@@ -200,13 +270,24 @@ class DashboardController:
             )
             return
 
+        if self._modulo_actual == "asistencia":
+            return
+
+        self._cancelar_cargas_pendientes(excepto="asistencia")
         self.view.marcar_nav("asistencia")
         self.view.actualizar_titulo_header(
             "Registro y Control de Asistencias", "clipboard-check"
         )
         self._crear_modulo_asistencia()
+        self._modulo_actual = "asistencia"
         self.view.cambiar_vista_modulo(self.vista_asistencia)
-        self.controller_asistencia.cargar_profesores()
+
+        # El controlador ya programa la primera carga al construirse.
+        if (
+            not self.controller_asistencia._datos_cargados
+            and self.controller_asistencia._carga_after_id is None
+        ):
+            self.controller_asistencia.cargar_profesores()
 
     def mostrar_usuarios(self):
         """Bloquea el módulo únicamente para Docentes. Permite paso a Jefe y Coordinador."""
@@ -214,13 +295,20 @@ class DashboardController:
             messagebox.showwarning("Acceso Restringido", "Los docentes no cuentan con permisos para gestionar usuarios.")
             return
 
+        if self._modulo_actual == "usuarios":
+            return
+
+        self._cancelar_cargas_pendientes(excepto="usuarios")
         self.view.actualizar_titulo_header(
             "Administración de Usuarios del Sistema", "users-round"
         )
         self.view.marcar_nav("usuarios")
         self._crear_modulo_usuarios()
+        self._modulo_actual = "usuarios"
         self.view.cambiar_vista_modulo(self.vista_usuarios)
-        self.controller_usuarios.cargar_usuarios()
+
+        if not self.controller_usuarios._datos_cargados:
+            self.controller_usuarios.cargar_usuarios()
 
     def cerrar_sesion(self):
         confirmar = messagebox.askyesno(
@@ -231,6 +319,7 @@ class DashboardController:
         if not confirmar:
             return
 
+        self._cancelar_cargas_pendientes()
         callback = self.on_logout
         try:
             self.view.destroy()

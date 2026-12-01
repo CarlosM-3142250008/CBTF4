@@ -115,6 +115,11 @@ class DashboardView(ctk.CTkToplevel):
         self.crear_seccion_convocatorias()
         self.crear_seccion_avisos()
 
+        # Caché de las listas ya dibujadas: evita reconstruir tarjetas
+        # idénticas al volver al panel principal.
+        self._convocatorias_mostradas = None
+        self._avisos_mostrados = None
+
     def _configurar_tamano_ventana(self):
         """Ajusta el tamaño al monitor actual y centra la ventana.
 
@@ -283,11 +288,17 @@ class DashboardView(ctk.CTkToplevel):
 
     def actualizar_kpis(self, kpis):
         proxima = kpis.get("proxima_sesion")
-        self.lbl_kpi_sesion.configure(
-            text=formatear_fecha_hora(proxima) if proxima else "Sin programar"
+        valores = (
+            (
+                self.lbl_kpi_sesion,
+                formatear_fecha_hora(proxima) if proxima else "Sin programar",
+            ),
+            (self.lbl_kpi_avisos, f"{kpis['avisos_pendientes']} Registrados"),
+            (self.lbl_kpi_asistencia, kpis["porcentaje_asistencia"]),
         )
-        self.lbl_kpi_avisos.configure(text=f"{kpis['avisos_pendientes']} Registrados")
-        self.lbl_kpi_asistencia.configure(text=kpis["porcentaje_asistencia"])
+        for etiqueta, texto in valores:
+            if etiqueta.cget("text") != texto:
+                etiqueta.configure(text=texto)
 
     def mostrar_convocatorias(self, lista):
         self.skeleton_convocatorias.pack_forget()
@@ -295,10 +306,15 @@ class DashboardView(ctk.CTkToplevel):
         contenedor = self.lista_convocatorias
         contenedor.pack(fill="x")
 
+        nueva = list(lista or [])
+        if self._convocatorias_mostradas == nueva:
+            return
+        self._convocatorias_mostradas = nueva
+
         for widget in contenedor.winfo_children():
             widget.destroy()
 
-        if not lista:
+        if not nueva:
             ctk.CTkLabel(
                 contenedor,
                 text="No hay convocatorias registradas.",
@@ -307,7 +323,7 @@ class DashboardView(ctk.CTkToplevel):
             ).pack(pady=10)
             return
 
-        for conv in lista:
+        for conv in nueva:
             es_nuevo = es_reciente(conv.get('fecha_publicacion'))
             paleta = paleta_tarjeta("azul")
 
@@ -386,10 +402,15 @@ class DashboardView(ctk.CTkToplevel):
         contenedor = self.lista_avisos
         contenedor.pack(fill="x")
 
+        nueva = list(lista or [])
+        if self._avisos_mostrados == nueva:
+            return
+        self._avisos_mostrados = nueva
+
         for widget in contenedor.winfo_children():
             widget.destroy()
 
-        if not lista:
+        if not nueva:
             ctk.CTkLabel(
                 contenedor,
                 text="No hay avisos recientes.",
@@ -398,7 +419,7 @@ class DashboardView(ctk.CTkToplevel):
             ).pack(pady=10)
             return
 
-        for aviso in lista:
+        for aviso in nueva:
             es_nuevo = es_reciente(aviso.get('fecha_publicacion'))
             paleta = paleta_tarjeta("verde")
 

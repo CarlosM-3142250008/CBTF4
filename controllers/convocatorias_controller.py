@@ -11,6 +11,7 @@ class ConvocatoriasController:
         self.es_admin = bool(es_admin)
         self.id_convocatoria_edicion = None
         self._carga_after_id = None
+        self._datos_cargados = False
 
         # La vista dibuja las acciones administrativas únicamente para el administrador.
         self.view.puede_eliminar = self.es_admin
@@ -23,6 +24,7 @@ class ConvocatoriasController:
 
     def cargar_convocatorias(self):
         """Muestra el esqueleto y consulta el historial sin bloquear el dibujo."""
+        self._datos_cargados = False
         if self._carga_after_id is not None:
             try:
                 self.view.after_cancel(self._carga_after_id)
@@ -44,6 +46,7 @@ class ConvocatoriasController:
 
         lista = self.model.obtener_convocatorias()
         self.view.mostrar_convocatorias(lista)
+        self._datos_cargados = True
 
     def _validar_formulario(self, datos):
         if not datos['orden'] or not datos['fecha'] or not datos['hora']:

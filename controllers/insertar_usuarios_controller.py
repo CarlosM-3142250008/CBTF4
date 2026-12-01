@@ -9,6 +9,7 @@ class UsuariosController:
         self.id_usuario_actual = id_usuario_actual
         self.usuario_actual = usuario_actual
         self._carga_after_id = None
+        self._datos_cargados = False
 
         # Mapeo simple de nombres de rol a ID de la BD
         self.roles_map = {
@@ -27,6 +28,7 @@ class UsuariosController:
         self.view.btn_guardar.configure(command=self.guardar_usuario)
 
     def cargar_usuarios(self):
+        self._datos_cargados = False
         if self._carga_after_id is not None:
             try:
                 self.view.after_cancel(self._carga_after_id)
@@ -44,6 +46,7 @@ class UsuariosController:
             return
         lista = self.model.obtener_todos_los_usuarios()
         self.view.mostrar_usuarios(lista)
+        self._datos_cargados = True
 
     def guardar_usuario(self):
         datos = self.view.obtener_datos_formulario()

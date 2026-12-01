@@ -25,6 +25,7 @@ class AvisosMaterialesController:
         self.aviso_en_edicion = None
         self.material_en_edicion = None
         self._carga_after_id = None
+        self._datos_cargados = False
 
         # La vista dibuja las acciones administrativas únicamente para el administrador.
         self.view.puede_eliminar = self.es_admin
@@ -45,6 +46,7 @@ class AvisosMaterialesController:
 
     def cargar_datos(self):
         """Dibuja los esqueletos y luego carga avisos y materiales."""
+        self._datos_cargados = False
         if self._carga_after_id is not None:
             try:
                 self.view.after_cancel(self._carga_after_id)
@@ -73,6 +75,7 @@ class AvisosMaterialesController:
         materiales = self.model.obtener_materiales()
         self.view.mostrar_avisos(avisos)
         self.view.mostrar_materiales(materiales)
+        self._datos_cargados = True
 
     # ------------------------------------------------------------------
     # Avisos
