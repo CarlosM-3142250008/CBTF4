@@ -1,7 +1,7 @@
 import os
 import math
 import customtkinter as ctk
-from PIL import Image, ImageOps
+from PIL import Image, ImageDraw, ImageOps
 
 from views.icons import icono
 from views.loading_spinner import OverlayCarga
@@ -17,17 +17,14 @@ class LoginView(ctk.CTk):
     def __init__(self):
         super().__init__()
 
-        # Configuración de la ventana principal
         self.title("CBTF No. 4 - Sistema de Acceso")
         self.geometry("960x560")
         self.resizable(False, False)
 
-        # Centrar ventana
         self.center_window(960, 560)
 
         self.base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
-        # --- Configuración de Icono de Ventana ---
         try:
             ruta_icono = os.path.join(self.base_dir, "assets", "icono_ventana.png")
             if os.path.exists(ruta_icono):
@@ -37,42 +34,35 @@ class LoginView(ctk.CTk):
                     img_tk = ImageTk.PhotoImage(img_pil)
                     self.iconphoto(img_tk)
                 except ImportError:
-                    # Si no hay ImageTk, intentamos la forma directa
                     self.iconphoto(img_pil)
         except Exception:
-            # Si falla la carga del icono, dejamos que la ventana use el default para no interrumpir la ejecución
             pass
 
-        # Paleta institucional: bosque profundo, arena y salvia.
-        self.COLOR_BG_RIGHT = "#0F1F17"      # Verde profundo del panel
-        self.COLOR_CARD_BG = "#1E3A2E"       # Tarjeta elevada sobre el panel
-        self.COLOR_ACCENT = "#C7CBB8"        # Arena: acento claro y botón principal
-        self.COLOR_ACCENT_HOVER = "#D8DBC9"  # Arena iluminada
+        self.COLOR_BG_RIGHT = "#0F1F17"
+        self.COLOR_CARD_BG = "#1E3A2E"
+        self.COLOR_ACCENT = "#C7CBB8"
+        self.COLOR_ACCENT_HOVER = "#D8DBC9"
         self.COLOR_TEXT_MAIN = "#F5F6EF"
         self.COLOR_TEXT_MUTED = "#A7B29E"
-        self.COLOR_BORDER_FOCUS = "#C7CBB8"  # Borde en foco
-        self.COLOR_INPUT_BG = "#0F1F17"      # Fondo de los campos en reposo
-        self.COLOR_INPUT_FOCUS = "#23392C"   # Fondo del campo en uso
+        self.COLOR_BORDER_FOCUS = "#C7CBB8"
+        self.COLOR_INPUT_BG = "#0F1F17"
+        self.COLOR_INPUT_FOCUS = "#23392C"
         self.COLOR_INPUT_BORDER = "#2C4638"
         self.COLOR_PLACEHOLDER = "#8C9A85"
         self.COLOR_PLACEHOLDER_FOCUS = "#C7CBB8"
         self.COLOR_ERROR = "#E8B4AC"
 
-        # Configuración de cuadrícula (50% izquierda / 50% derecha)
         self.grid_rowconfigure(0, weight=1)
         self.grid_columnconfigure(0, weight=1, minsize=480)
         self.grid_columnconfigure(1, weight=1, minsize=480)
 
-        # Panel Izquierdo (Imagen limpia original)
         self.frame_left = ctk.CTkFrame(self, corner_radius=0, fg_color=self.COLOR_BG_RIGHT)
         self.frame_left.grid(row=0, column=0, sticky="nsew")
         self.crear_imagen_entrada()
 
-        # Panel Derecho (Formulario)
         self.frame_right = ctk.CTkFrame(self, corner_radius=0, fg_color=self.COLOR_BG_RIGHT)
         self.frame_right.grid(row=0, column=1, sticky="nsew")
 
-        # Tarjeta del Formulario
         self.card_frame = ctk.CTkFrame(
             self.frame_right,
             fg_color=self.COLOR_CARD_BG,
@@ -82,18 +72,12 @@ class LoginView(ctk.CTk):
             width=360,
             height=470
         )
-        
-        # Posición inicial para una entrada breve y sobria.
+
         self.card_frame.place(relx=0.535, rely=0.515, anchor="center")
 
-        # Contenido del formulario
         self.construir_formulario()
 
-        # La animación arranca después del primer pintado para evitar saltos.
         self.after(80, self.animar_entrada_lateral)
-
-        # El campo de usuario recibe el foco al abrir para que el estado
-        # activo se vea de inmediato y se pueda escribir sin dar clic.
         self.after(240, self.enfocar_entrada)
 
     def center_window(self, width, height):
@@ -104,7 +88,6 @@ class LoginView(ctk.CTk):
         except Exception:
             escala = 1.0
         escala = escala or 1.0
-        # `CTk.geometry` escala el tamaño, pero no las coordenadas x/y.
         ancho_fisico = round(width * escala)
         alto_fisico = round(height * escala)
         x = max(0, (screen_width - ancho_fisico) // 2)
@@ -112,7 +95,6 @@ class LoginView(ctk.CTk):
         self.geometry(f"{width}x{height}+{x}+{y}")
 
     def crear_imagen_entrada(self):
-        """Carga y ajusta la imagen de entrada original sin bordes ni efectos de brillo."""
         try:
             ruta_entrada = os.path.join(self.base_dir, "assets", "entrada.jpeg")
             if not os.path.exists(ruta_entrada):
@@ -135,7 +117,7 @@ class LoginView(ctk.CTk):
             )
             lbl_entrada.place(x=0, y=0, relwidth=1.0, relheight=1.0)
 
-        except Exception as error:
+        except Exception:
             lbl_fallback = ctk.CTkLabel(
                 self.frame_left,
                 text="CBTF No. 4\nTerritorio Verde",
@@ -148,10 +130,8 @@ class LoginView(ctk.CTk):
         self.form_inner = ctk.CTkFrame(self.card_frame, fg_color="transparent")
         self.form_inner.pack(fill="both", expand=True, padx=25, pady=25)
 
-        # Logo
         self.crear_logo()
 
-        # Overline institucional: jerarquía editorial sobre el saludo.
         ctk.CTkLabel(
             self.form_inner,
             text="SISTEMA ACADÉMICO",
@@ -159,7 +139,6 @@ class LoginView(ctk.CTk):
             text_color=self.COLOR_ACCENT,
         ).pack(pady=(0, 4))
 
-        # Título
         self.lbl_titulo = ctk.CTkLabel(
             self.form_inner,
             text="¡Bienvenido!",
@@ -176,7 +155,6 @@ class LoginView(ctk.CTk):
         )
         self.lbl_subtitulo.pack(pady=(0, 14))
 
-        # Campo Usuario
         self.entry_usuario = ctk.CTkEntry(
             self.form_inner,
             placeholder_text="Usuario o Correo",
@@ -196,11 +174,9 @@ class LoginView(ctk.CTk):
             "<KeyRelease>", lambda event: self.limpiar_error(), add="+"
         )
 
-        # Contenedor para el campo de Contraseña y el Botón de ver contraseña (para alinearlos horizontalmente)
         password_container = ctk.CTkFrame(self.form_inner, fg_color="transparent")
         password_container.pack(pady=7)
 
-        # Campo Contraseña (ajustado ligeramente más corto para dar espacio al botón de ver)
         self.entry_password = ctk.CTkEntry(
             password_container,
             placeholder_text="Contraseña",
@@ -221,7 +197,6 @@ class LoginView(ctk.CTk):
             "<KeyRelease>", lambda event: self.limpiar_error(), add="+"
         )
 
-        # Botón para mostrar contraseña al mantener presionado
         self._ojo_normal = icono("eye", 18, self.COLOR_TEXT_MUTED)
         self._ojo_activo = icono("eye", 18, self.COLOR_ACCENT)
         self.btn_ver_password = ctk.CTkButton(
@@ -237,11 +212,9 @@ class LoginView(ctk.CTk):
         )
         self.btn_ver_password.pack(side="left")
 
-        # Vincular eventos de presionar y soltar el ratón para mostrar/ocultar contraseña
         self.btn_ver_password.bind("<ButtonPress-1>", self.mostrar_password)
         self.btn_ver_password.bind("<ButtonRelease-1>", self.ocultar_password)
 
-        # Olvidé contraseña
         self.lbl_olvide = ctk.CTkLabel(
             self.form_inner,
             text="¿Olvidaste tu contraseña?",
@@ -254,7 +227,6 @@ class LoginView(ctk.CTk):
         self.lbl_olvide.bind("<Leave>", lambda e: self.lbl_olvide.configure(text_color=self.COLOR_TEXT_MUTED))
         self.lbl_olvide.bind("<Button-1>", self.abrir_aviso_recuperacion)
 
-        # Botón Login
         self.btn_login = ctk.CTkButton(
             self.form_inner,
             text="  Iniciar sesión",
@@ -271,8 +243,6 @@ class LoginView(ctk.CTk):
         )
         self.btn_login.pack(pady=(0, 6))
 
-        # Los errores se muestran dentro de la tarjeta, sin messageboxes.
-        # La etiqueta solo se empaqueta cuando hay un mensaje real.
         self.lbl_error = ctk.CTkLabel(
             self.form_inner,
             text="",
@@ -284,7 +254,6 @@ class LoginView(ctk.CTk):
             justify="center",
         )
 
-        # Overlay con spinner: se crea al final para quedar sobre el formulario.
         self.overlay_carga = OverlayCarga(
             self.card_frame,
             color_fondo=self.COLOR_CARD_BG,
@@ -294,11 +263,7 @@ class LoginView(ctk.CTk):
             subtitulo="Verificando tus datos de acceso",
         )
 
-    # ------------------------------------------------------------------
-    # Estado de validación
-    # ------------------------------------------------------------------
     def mostrar_carga(self):
-        """Cubre el formulario con el spinner mientras se valida."""
         self.limpiar_error()
         self.btn_login.configure(state="disabled")
         self.overlay_carga.iniciar()
@@ -308,7 +273,6 @@ class LoginView(ctk.CTk):
         self.btn_login.configure(state="normal")
 
     def mostrar_error_auth(self, mensaje):
-        """Error inline sobrio, sin interrumpir con ventanas modales."""
         self.lbl_error.configure(text=f"  {mensaje}")
         if not self.lbl_error.winfo_manager():
             self.lbl_error.pack(pady=(6, 0))
@@ -320,14 +284,63 @@ class LoginView(ctk.CTk):
             self.lbl_error.pack_forget()
 
     def mostrar_password(self, event):
-        """Muestra la contraseña mientras el botón esté presionado."""
         self.entry_password.configure(show="")
         self.btn_ver_password.configure(image=self._ojo_activo)
 
     def ocultar_password(self, event):
-        """Vuelve a ocultar la contraseña al soltar el botón."""
         self.entry_password.configure(show="•")
         self.btn_ver_password.configure(image=self._ojo_normal)
+
+    def _preparar_logo_circular(self, ruta_logo, tamano=106, grosor_borde=3):
+        """Rellena de blanco el círculo interior para que resalte el texto y añade un aro blanco exterior."""
+        factor = 4
+        size_px = tamano * factor
+        borde_px = max(1, grosor_borde * factor)
+        margen_aro = 2 * factor
+        separacion_aro = 3 * factor
+
+        img_base = Image.open(ruta_logo).convert("RGBA")
+
+        lienzo = Image.new("RGBA", (size_px, size_px), (0, 0, 0, 0))
+        dibujo = ImageDraw.Draw(lienzo)
+
+        centro = size_px / 2
+        radio_aro_ext = (size_px / 2) - margen_aro
+        radio_relleno = radio_aro_ext - borde_px - separacion_aro
+
+        # Círculo blanco sólido interior para dar contraste a las letras
+        dibujo.ellipse(
+            (
+                centro - radio_relleno,
+                centro - radio_relleno,
+                centro + radio_relleno,
+                centro + radio_relleno,
+            ),
+            fill=(255, 255, 255, 255),
+        )
+
+        # Aro blanco exterior
+        dibujo.ellipse(
+            (
+                centro - radio_aro_ext,
+                centro - radio_aro_ext,
+                centro + radio_aro_ext,
+                centro + radio_aro_ext,
+            ),
+            outline=(255, 255, 255, 255),
+            width=borde_px,
+        )
+
+        lado_escudo = int(radio_relleno * 1.92)
+        img_escudo = ImageOps.contain(
+            img_base, (lado_escudo, lado_escudo), Image.Resampling.LANCZOS
+        )
+
+        pos_x = int(round((size_px - img_escudo.width) / 2))
+        pos_y = int(round((size_px - img_escudo.height) / 2))
+        lienzo.paste(img_escudo, (pos_x, pos_y), img_escudo)
+
+        return lienzo.resize((tamano, tamano), Image.Resampling.LANCZOS)
 
     def crear_logo(self):
         try:
@@ -335,13 +348,21 @@ class LoginView(ctk.CTk):
             if not os.path.exists(ruta_logo):
                 raise FileNotFoundError("Logo no encontrado")
 
-            img_pil = Image.open(ruta_logo)
-            self.logo_img = ctk.CTkImage(
-                light_image=img_pil,
-                dark_image=img_pil,
-                size=(92, 92)
+            img_circular = self._preparar_logo_circular(
+                ruta_logo, tamano=106, grosor_borde=3
             )
-            lbl_logo = ctk.CTkLabel(self.form_inner, image=self.logo_img, text="")
+            self.logo_img = ctk.CTkImage(
+                light_image=img_circular,
+                dark_image=img_circular,
+                size=(106, 106),
+            )
+
+            lbl_logo = ctk.CTkLabel(
+                self.form_inner,
+                image=self.logo_img,
+                text="",
+                fg_color=self.COLOR_CARD_BG,
+            )
             lbl_logo.pack(pady=(0, 4))
         except Exception:
             lbl_logo = ctk.CTkLabel(
@@ -350,18 +371,11 @@ class LoginView(ctk.CTk):
                 image=icono("trees", 22, self.COLOR_ACCENT),
                 compound="left",
                 font=fuente_display(19, "bold"),
-                text_color=self.COLOR_ACCENT
+                text_color=self.COLOR_ACCENT,
             )
             lbl_logo.pack(pady=(0, 15))
 
     def setup_focus_effects(self, entry_widget):
-        """Marca con claridad el campo que está en uso.
-
-        El borde solo se dibuja cuando el campo tiene el foco; además el
-        relleno pasa a un tono cálido para que el contraste contra los
-        demás campos se note incluso de reojo.
-        """
-
         def on_focus_in(event):
             entry_widget.configure(
                 border_width=2,
@@ -382,7 +396,6 @@ class LoginView(ctk.CTk):
         entry_widget.bind("<FocusOut>", on_focus_out)
 
     def enfocar_entrada(self):
-        """Enfoca usuario al abrir y contraseña al volver desde el panel."""
         try:
             if self.entry_usuario.get().strip():
                 self.entry_password.focus_set()
@@ -391,9 +404,6 @@ class LoginView(ctk.CTk):
         except Exception:
             pass
 
-    # ------------------------------------------------------------------
-    # Aviso de recuperación de contraseña
-    # ------------------------------------------------------------------
     def abrir_aviso_recuperacion(self, evento=None):
         existente = getattr(self, "_popup_recuperacion", None)
         if existente is not None and existente.winfo_exists():
@@ -499,7 +509,6 @@ class LoginView(ctk.CTk):
         return "break"
 
     def animar_entrada_lateral(self):
-        """Entrada breve: la tarjeta se asienta desde la derecha y abajo."""
         start_x, start_y = 0.535, 0.515
         target_x, target_y = 0.5, 0.5
         steps = 24
