@@ -86,10 +86,8 @@ class ConvocatoriasView(ctk.CTkFrame):
         self._academias = []
         self._datos_cargados = False
         self._filtro_after_id = None
+        self._popup_calendario = None
 
-        # ============================================================
-        # PANEL IZQUIERDO: FORMULARIO DE CREACIÓN / EDICIÓN
-        # ============================================================
         self.frame_form = ctk.CTkFrame(self, fg_color="white", corner_radius=18)
         self.frame_form.grid(row=0, column=0, padx=(0, 8), pady=0, sticky="nsew")
 
@@ -229,9 +227,6 @@ class ConvocatoriasView(ctk.CTkFrame):
         )
         self.btn_cancelar_edicion.grid_remove()
 
-        # ============================================================
-        # PANEL DERECHO: BÚSQUEDA, FILTROS, ACTIVAS E HISTORIA
-        # ============================================================
         self.frame_lista = ctk.CTkFrame(self, fg_color="white", corner_radius=18)
         self.frame_lista.grid(row=0, column=1, padx=(0, 0), pady=0, sticky="nsew")
         self.frame_lista.grid_rowconfigure(3, weight=1)
@@ -262,7 +257,6 @@ class ConvocatoriasView(ctk.CTkFrame):
         )
         self.lbl_contador.grid(row=1, column=1, sticky="e")
 
-        # Selector entre convocatorias vigentes del mes e Historia de Convocatorias
         barra_tabs = ctk.CTkFrame(self.frame_lista, fg_color="transparent")
         barra_tabs.grid(row=1, column=0, sticky="ew", padx=15, pady=(0, 6))
         barra_tabs.grid_columnconfigure(0, weight=1)
@@ -300,7 +294,7 @@ class ConvocatoriasView(ctk.CTkFrame):
             placeholder_text="Buscar por academia, tipo, orden o documento...",
             fg_color="white", border_color=COLOR_INPUT_BORDER,
             text_color=self.COLOR_TEXT_INSIDE,
-            placeholder_text_color=COLOR_PLACEHOLDER,
+            placeholder_text_color=self.COLOR_PLACEHOLDER,
             font=fuente(11), height=32
         )
         self.entry_busqueda.grid(row=0, column=0, columnspan=3, padx=10, pady=(9, 4), sticky="ew")
@@ -311,7 +305,7 @@ class ConvocatoriasView(ctk.CTkFrame):
             placeholder_text="Fecha evento (AAAA-MM-DD o AAAA-MM)",
             fg_color="white", border_color=COLOR_INPUT_BORDER,
             text_color=self.COLOR_TEXT_INSIDE,
-            placeholder_text_color=COLOR_PLACEHOLDER,
+            placeholder_text_color=self.COLOR_PLACEHOLDER,
             font=fuente_dato(10), height=28
         )
         self.entry_fecha_filtro.grid(row=1, column=0, padx=(10, 4), pady=3, sticky="ew")
@@ -372,9 +366,6 @@ class ConvocatoriasView(ctk.CTkFrame):
         )
         self.scroll_convocatorias.grid(row=3, column=0, sticky="nsew", padx=12, pady=(0, 12))
 
-    # ------------------------------------------------------------------
-    # Cambio entre Programadas (Mes actual) e Historia de Convocatorias
-    # ------------------------------------------------------------------
     def _cambiar_seccion_lista(self, valor):
         self._vista_lista_activa = valor
         es_historia = valor == TAB_HISTORIA
@@ -407,11 +398,7 @@ class ConvocatoriasView(ctk.CTkFrame):
         self.seg_vista_lista.set(TAB_PROGRAMADAS)
         self._cambiar_seccion_lista(TAB_PROGRAMADAS)
 
-    # ------------------------------------------------------------------
-    # Catálogos y filtros
-    # ------------------------------------------------------------------
     def actualizar_opciones_academias(self, lista_academias):
-        """Puebla los desplegables con las academias provenientes de la BD."""
         self._academias = list(lista_academias or [])
         if not self._academias:
             self.combo_academia.configure(values=["Sin academias"])
@@ -642,11 +629,7 @@ class ConvocatoriasView(ctk.CTkFrame):
                         lambda cid=conv.get("id_convocatoria"): self.on_eliminar(cid),
                     ).pack(side="right")
 
-    # ------------------------------------------------------------------
-    # Modo edición
-    # ------------------------------------------------------------------
     def cargar_datos_edicion(self, convocatoria):
-        """Precarga el formulario con los datos de una convocatoria existente."""
         if not convocatoria:
             return
 
@@ -698,7 +681,6 @@ class ConvocatoriasView(ctk.CTkFrame):
             pass
 
     def salir_modo_edicion(self):
-        """Restaura el formulario al estado de creación."""
         self._en_edicion = False
         self.lbl_titulo_form.configure(
             text="  Nueva Convocatoria",
@@ -727,13 +709,21 @@ class ConvocatoriasView(ctk.CTkFrame):
         else:
             limpiar_entry(entry)
 
-    # ------------------------------------------------------------------
-    # Calendario
-    # ------------------------------------------------------------------
     def _abrir_popup_calendario(self, al_confirmar, fecha_inicial=None):
         if not HAS_CUSTOM_CALENDAR:
-            messagebox.showinfo("Información", "El componente de calendario no se encuentra disponible.")
+            messagebox.showinfo(
+                "Información", "El componente de calendario no se encuentra disponible."
+            )
             return
+
+        if self._popup_calendario is not None:
+            try:
+                if self._popup_calendario.winfo_exists():
+                    self._popup_calendario.lift()
+                    self._popup_calendario.focus_force()
+                    return
+            except Exception:
+                self._popup_calendario = None
 
         try:
             popup = ctk.CTkToplevel(self)
@@ -758,18 +748,33 @@ class ConvocatoriasView(ctk.CTkFrame):
             cal = CustomCalendar(cal_frame)
             cal.pack(expand=True, fill="both")
 
+            def cerrar():
+                self._popup_calendario = None
+                try:
+                    popup.destroy()
+                except Exception:
+                    pass
+
             def confirmar_fecha():
-                al_confirmar(cal.get_date())
-                popup.destroy()
+                fecha = cal.get_date()
+                cerrar()
+                al_confirmar(fecha)
 
             ctk.CTkButton(
-                popup, text="Confirmar Fecha", fg_color=COLOR_PRIMARIO,
-                hover_color=COLOR_PRIMARIO_HOVER, command=confirmar_fecha
+                popup,
+                text="Confirmar Fecha",
+                fg_color=COLOR_PRIMARIO,
+                hover_color=COLOR_PRIMARIO_HOVER,
+                command=confirmar_fecha,
             ).pack(pady=10)
+
+            popup.protocol("WM_DELETE_WINDOW", cerrar)
+            self._popup_calendario = popup
 
             cal.select_date(fecha_inicial or datetime.now().date())
             popup.after(100, lambda: (popup.lift(), popup.focus_force()))
         except Exception as e:
+            self._popup_calendario = None
             print(f"Error al abrir calendario: {e}")
 
     def abrir_calendario_conv_popup(self):
@@ -787,18 +792,13 @@ class ConvocatoriasView(ctk.CTkFrame):
         self._abrir_popup_calendario(asignar, parse_fecha(entry.get()))
 
     def desplazar_lista_al_inicio(self):
-        """Coloca el historial en la parte superior para mostrar lo recién creado."""
         try:
             self.scroll_convocatorias.update_idletasks()
             self.scroll_convocatorias._parent_canvas.yview_moveto(0)
         except Exception:
             pass
 
-    # ------------------------------------------------------------------
-    # API usada por el controlador
-    # ------------------------------------------------------------------
     def mostrar_cargando(self):
-        """Muestra esqueletos solo cuando aún no hay datos en pantalla."""
         if self._datos_cargados:
             return
         for widget in self.scroll_convocatorias.winfo_children():
