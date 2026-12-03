@@ -12,10 +12,10 @@ import customtkinter as ctk
 
 
 TONOS = {
-    "verde": ("#F7FAF8", "#E4ECE6", "#F1F6F2", "#E1EAE3"),
-    "bronce": ("#FBF8F4", "#EEE3D6", "#F8F1E8", "#EADCCB"),
-    "neutro": ("#F8FAF9", "#E8ECEA", "#F4F7F5", "#E2E7E4"),
-    "azul": ("#F7FAFD", "#E2EAF2", "#F0F6FC", "#DCE7F2"),
+    "verde": ("#F7F8F2", "#E9EDE0", "#F2F4EC", "#E3E7D9"),
+    "bronce": ("#F7F6F0", "#E6E3D6", "#F1F0E8", "#E1E4D6"),
+    "neutro": ("#F8F9F3", "#E8EBDF", "#F2F4EC", "#E4E7DB"),
+    "azul": ("#F5F7F1", "#E9ECE1", "#F2F4EC", "#DFE4D8"),
 }
 
 

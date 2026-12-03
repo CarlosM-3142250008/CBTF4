@@ -43,16 +43,20 @@ class LoginView(ctk.CTk):
             # Si falla la carga del icono, dejamos que la ventana use el default para no interrumpir la ejecución
             pass
 
-        # Paleta de colores refinada
-        self.COLOR_BG_RIGHT = "#15241A"      # Verde muy oscuro profundo
-        self.COLOR_CARD_BG = "#213629"       # Verde contenedor tipo tarjeta
-        self.COLOR_ACCENT = "#C48A4C"        # Tono dorado/marrón cálido acentuado
-        self.COLOR_ACCENT_HOVER = "#D99B56"  # Hover dorado
-        self.COLOR_TEXT_MAIN = "#FFFFFF"
-        self.COLOR_TEXT_MUTED = "#A0B0A5"
-        self.COLOR_BORDER_FOCUS = "#E0AE72"  # Borde en foco
-        self.COLOR_INPUT_BG = "#18271E"      # Fondo de los campos en reposo
-        self.COLOR_INPUT_FOCUS = "#3A2C1D"   # Fondo cálido del campo en uso
+        # Paleta institucional: bosque profundo, arena y salvia.
+        self.COLOR_BG_RIGHT = "#0F1F17"      # Verde profundo del panel
+        self.COLOR_CARD_BG = "#1E3A2E"       # Tarjeta elevada sobre el panel
+        self.COLOR_ACCENT = "#C7CBB8"        # Arena: acento claro y botón principal
+        self.COLOR_ACCENT_HOVER = "#D8DBC9"  # Arena iluminada
+        self.COLOR_TEXT_MAIN = "#F5F6EF"
+        self.COLOR_TEXT_MUTED = "#A7B29E"
+        self.COLOR_BORDER_FOCUS = "#C7CBB8"  # Borde en foco
+        self.COLOR_INPUT_BG = "#0F1F17"      # Fondo de los campos en reposo
+        self.COLOR_INPUT_FOCUS = "#23392C"   # Fondo del campo en uso
+        self.COLOR_INPUT_BORDER = "#2C4638"
+        self.COLOR_PLACEHOLDER = "#8C9A85"
+        self.COLOR_PLACEHOLDER_FOCUS = "#C7CBB8"
+        self.COLOR_ERROR = "#E8B4AC"
 
         # Configuración de cuadrícula (50% izquierda / 50% derecha)
         self.grid_rowconfigure(0, weight=1)
@@ -60,7 +64,7 @@ class LoginView(ctk.CTk):
         self.grid_columnconfigure(1, weight=1, minsize=480)
 
         # Panel Izquierdo (Imagen limpia original)
-        self.frame_left = ctk.CTkFrame(self, corner_radius=0, fg_color="#121212")
+        self.frame_left = ctk.CTkFrame(self, corner_radius=0, fg_color=self.COLOR_BG_RIGHT)
         self.frame_left.grid(row=0, column=0, sticky="nsew")
         self.crear_imagen_entrada()
 
@@ -73,8 +77,8 @@ class LoginView(ctk.CTk):
             self.frame_right,
             fg_color=self.COLOR_CARD_BG,
             corner_radius=26,
-            border_width=0,
-            border_color="#385743",
+            border_width=1,
+            border_color=self.COLOR_INPUT_BORDER,
             width=360,
             height=470
         )
@@ -136,7 +140,7 @@ class LoginView(ctk.CTk):
                 self.frame_left,
                 text="CBTF No. 4\nTerritorio Verde",
                 font=fuente_display(22, "bold"),
-                text_color="#537A5C"
+                text_color=self.COLOR_TEXT_MUTED
             )
             lbl_fallback.place(relx=0.5, rely=0.5, anchor="center")
 
@@ -179,11 +183,11 @@ class LoginView(ctk.CTk):
             width=290,
             height=44,
             corner_radius=14,
-            fg_color="#18271E",
-            text_color="white",
-            placeholder_text_color="#6F8877",
+            fg_color=self.COLOR_INPUT_BG,
+            text_color=self.COLOR_TEXT_MAIN,
+            placeholder_text_color=self.COLOR_PLACEHOLDER,
             border_width=0,
-            border_color="#2E4837",
+            border_color=self.COLOR_INPUT_BORDER,
             font=fuente(12)
         )
         self.entry_usuario.pack(pady=7)
@@ -204,11 +208,11 @@ class LoginView(ctk.CTk):
             width=238,
             height=44,
             corner_radius=14,
-            fg_color="#18271E",
-            text_color="white",
-            placeholder_text_color="#6F8877",
+            fg_color=self.COLOR_INPUT_BG,
+            text_color=self.COLOR_TEXT_MAIN,
+            placeholder_text_color=self.COLOR_PLACEHOLDER,
             border_width=0,
-            border_color="#2E4837",
+            border_color=self.COLOR_INPUT_BORDER,
             font=fuente(12)
         )
         self.entry_password.pack(side="left", padx=(0, 6))
@@ -227,8 +231,8 @@ class LoginView(ctk.CTk):
             width=44,
             height=44,
             corner_radius=14,
-            fg_color="#18271E",
-            hover_color="#2E4837",
+            fg_color=self.COLOR_INPUT_BG,
+            hover_color=self.COLOR_INPUT_FOCUS,
             text_color=self.COLOR_TEXT_MUTED,
         )
         self.btn_ver_password.pack(side="left")
@@ -254,14 +258,14 @@ class LoginView(ctk.CTk):
         self.btn_login = ctk.CTkButton(
             self.form_inner,
             text="  Iniciar sesión",
-            image=icono("log-in", 16, "#FFFFFF"),
+            image=icono("log-in", 16, self.COLOR_BG_RIGHT),
             compound="left",
             width=290,
             height=46,
             corner_radius=14,
             fg_color=self.COLOR_ACCENT,
             hover_color=self.COLOR_ACCENT_HOVER,
-            text_color="#FFFFFF",
+            text_color=self.COLOR_BG_RIGHT,
             font=fuente_titulo(12),
             cursor="hand2"
         )
@@ -272,10 +276,10 @@ class LoginView(ctk.CTk):
         self.lbl_error = ctk.CTkLabel(
             self.form_inner,
             text="",
-            image=icono("triangle-alert", 13, "#F2B8B5"),
+            image=icono("triangle-alert", 13, self.COLOR_ERROR),
             compound="left",
             font=fuente(10),
-            text_color="#F2B8B5",
+            text_color=self.COLOR_ERROR,
             wraplength=290,
             justify="center",
         )
@@ -284,7 +288,7 @@ class LoginView(ctk.CTk):
         self.overlay_carga = OverlayCarga(
             self.card_frame,
             color_fondo=self.COLOR_CARD_BG,
-            color_pista="#2E4A39",
+            color_pista=self.COLOR_INPUT_BORDER,
             color_arco=self.COLOR_ACCENT,
             texto="Validando credenciales",
             subtitulo="Verificando tus datos de acceso",
@@ -363,15 +367,15 @@ class LoginView(ctk.CTk):
                 border_width=2,
                 border_color=self.COLOR_BORDER_FOCUS,
                 fg_color=self.COLOR_INPUT_FOCUS,
-                placeholder_text_color="#D8C8B2",
+                placeholder_text_color=self.COLOR_PLACEHOLDER_FOCUS,
             )
 
         def on_focus_out(event):
             entry_widget.configure(
                 border_width=0,
-                border_color="#2E4837",
+                border_color=self.COLOR_INPUT_BORDER,
                 fg_color=self.COLOR_INPUT_BG,
-                placeholder_text_color="#6F8877",
+                placeholder_text_color=self.COLOR_PLACEHOLDER,
             )
 
         entry_widget.bind("<FocusIn>", on_focus_in)
@@ -427,7 +431,7 @@ class LoginView(ctk.CTk):
             fg_color=self.COLOR_CARD_BG,
             corner_radius=22,
             border_width=1,
-            border_color="#385743",
+            border_color=self.COLOR_INPUT_BORDER,
         )
         tarjeta.pack(fill="both", expand=True, padx=12, pady=12)
 
@@ -473,7 +477,7 @@ class LoginView(ctk.CTk):
             corner_radius=12,
             fg_color=self.COLOR_ACCENT,
             hover_color=self.COLOR_ACCENT_HOVER,
-            text_color="#1B2A1F",
+            text_color=self.COLOR_BG_RIGHT,
             font=fuente_titulo(11),
             command=cerrar,
         )

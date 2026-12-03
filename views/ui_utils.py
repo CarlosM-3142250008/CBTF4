@@ -5,65 +5,84 @@ from datetime import date, datetime, time, timedelta
 
 import customtkinter as ctk
 
-from views.icons import (
-    AZUL,
-    BRONCE,
-    GRIS_OSCURO,
-    VERDE,
-    icono,
+from views.icons import icono
+from views.palette import (
+    ACENTO,
+    ACENTO_BORDE,
+    ACENTO_HOVER,
+    ACENTO_SUAVE,
+    BORDE,
+    ELIMINAR,
+    ELIMINAR_BORDE,
+    ELIMINAR_FONDO,
+    ENLACE,
+    FONDO,
+    NUEVO,
+    OLIVA,
+    SUPERFICIE,
+    TEXTO,
+    TEXTO_INVERSO,
+    TEXTO_PLACEHOLDER,
+    TEXTO_SUAVE,
+    TEXTO_TITULO,
 )
 from views.typography import fuente_etiqueta, fuente_titulo
 
 
-# Paleta institucional y colores de apoyo
-COLOR_PRIMARIO = "#1D6F23"
-COLOR_PRIMARIO_HOVER = "#15531A"
-COLOR_SECUNDARIO = "#A3723E"
-COLOR_SECUNDARIO_HOVER = "#865C30"
-COLOR_FONDO = "#F4F6F8"
-COLOR_TARJETA = "#FFFFFF"
-COLOR_INPUT_BG = "#F0F4F1"
-COLOR_INPUT_BORDER = "#CCCCCC"
-COLOR_NUEVO = "#1F6FEB"          # Azul profesional para la etiqueta NUEVO
-COLOR_NUEVO_BORDE = "#1F6FEB"
-COLOR_EDITAR = "#1D6F23"
-COLOR_EDITAR_FONDO = "#EAF4EC"
-COLOR_EDITAR_BORDE = "#A9D2B1"
-COLOR_ELIMINAR = "#B03A2E"
-COLOR_ELIMINAR_FONDO = "#FDEDEC"
-COLOR_ELIMINAR_BORDE = "#E6B0AA"
-COLOR_BORDE = "#E5E7EB"
-COLOR_CARD = "#F9FAFB"
-COLOR_TEXTO_SUAVE = "#6B7280"
-COLOR_TEXTO = "#374151"
-COLOR_TITULO = "#1F2937"
+# Paleta institucional y colores de apoyo. Los nombres históricos se
+# conservan para que las vistas existentes sigan funcionando sin cambios.
+COLOR_PRIMARIO = ACENTO
+COLOR_PRIMARIO_HOVER = ACENTO_HOVER
+COLOR_SECUNDARIO = TEXTO_SUAVE
+COLOR_SECUNDARIO_HOVER = "#4F5F49"
+COLOR_FONDO = FONDO
+COLOR_TARJETA = SUPERFICIE
+COLOR_INPUT_BG = "#F2F4EC"
+COLOR_INPUT_BORDER = "#DDE2D3"
+COLOR_PLACEHOLDER = TEXTO_PLACEHOLDER
+COLOR_NUEVO = NUEVO
+COLOR_NUEVO_BORDE = NUEVO
+COLOR_EDITAR = ACENTO
+COLOR_EDITAR_FONDO = ACENTO_SUAVE
+COLOR_EDITAR_BORDE = ACENTO_BORDE
+COLOR_ELIMINAR = ELIMINAR
+COLOR_ELIMINAR_FONDO = ELIMINAR_FONDO
+COLOR_ELIMINAR_BORDE = ELIMINAR_BORDE
+COLOR_ENLACE = ENLACE
+COLOR_BORDE = BORDE
+COLOR_CARD = "#F7F8F2"
+COLOR_TEXTO_SUAVE = TEXTO_SUAVE
+COLOR_TEXTO = TEXTO
+COLOR_TITULO = TEXTO_TITULO
 
 # Cada tipo de registro tiene su propio "cuerpo" visual: fondo tenue, borde
-# y un acento que se usa en iconos, rieles y encabezados.
+# y un acento que se usa en iconos, rieles y encabezados. Los nombres de los
+# tonos se mantienen por compatibilidad, pero ahora son matices de la misma
+# familia verde.
 TONOS_TARJETA = {
     "verde": {
-        "fondo": "#F6FAF7",
-        "borde": "#E1EDE4",
-        "acento": VERDE,
-        "suave": "#EAF4EC",
+        "fondo": "#F7F8F2",
+        "borde": "#E3E7D9",
+        "acento": ACENTO,
+        "suave": ACENTO_SUAVE,
     },
     "bronce": {
-        "fondo": "#FBF8F3",
-        "borde": "#EDE1D0",
-        "acento": BRONCE,
-        "suave": "#F6EEE3",
+        "fondo": "#F7F6F0",
+        "borde": "#E6E3D6",
+        "acento": TEXTO_SUAVE,
+        "suave": "#EDEEE3",
     },
     "azul": {
-        "fondo": "#F5F9FC",
-        "borde": "#DDE8F1",
-        "acento": AZUL,
-        "suave": "#EAF2F9",
+        "fondo": "#F5F7F1",
+        "borde": "#DFE4D8",
+        "acento": OLIVA,
+        "suave": "#E9ECE1",
     },
     "neutro": {
-        "fondo": "#F8FAF9",
-        "borde": "#E4E9E6",
-        "acento": GRIS_OSCURO,
-        "suave": "#EFF3F1",
+        "fondo": "#F7F8F3",
+        "borde": "#E4E7DB",
+        "acento": TEXTO_SUAVE,
+        "suave": "#EEF0E7",
     },
 }
 
@@ -174,7 +193,7 @@ def limpiar_entry(entry):
         entry.configure(placeholder_text=placeholder)
 
 
-def crear_badge(parent, texto, color=COLOR_NUEVO, text_color="white", ancho=None):
+def crear_badge(parent, texto, color=COLOR_NUEVO, text_color=TEXTO_INVERSO, ancho=None):
     """Etiqueta compacta y consistente para estados (NUEVO, tipo, categoría)."""
     if ancho is None:
         ancho = max(54, min(240, 20 + len(str(texto)) * 7))

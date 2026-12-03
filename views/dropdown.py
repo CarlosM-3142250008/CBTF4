@@ -9,6 +9,7 @@ controladores existentes. El panel se dibuja dentro de la ventana, no en un
 import customtkinter as ctk
 
 from views.icons import GRIS_OSCURO, TINTA, VERDE, icono
+from views.palette import ACENTO_SUAVE, ARENA, TEXTO, VERDE_SALVIA
 from views.typography import fuente
 
 
@@ -25,14 +26,14 @@ class Dropdown(ctk.CTkFrame):
         font=None,
         dropdown_font=None,
         fg_color="#FFFFFF",
-        hover_color="#F6F9F7",
-        border_color="#DDE4DF",
+        hover_color="#F2F4EC",
+        border_color="#DDE2D3",
         text_color=TINTA,
         dropdown_fg_color="#FFFFFF",
-        dropdown_text_color="#1F2937",
-        dropdown_hover_color="#F1F6F2",
+        dropdown_text_color=TEXTO,
+        dropdown_hover_color="#EEF1E8",
         corner_radius=12,
-        selected_color="#EAF4EC",
+        selected_color=ACENTO_SUAVE,
         selected_text_color=VERDE,
         placeholder="Selecciona una opción",
         **kwargs,
@@ -204,7 +205,7 @@ class Dropdown(ctk.CTkFrame):
             fg_color=self._dropdown_fg_color,
             corner_radius=14,
             border_width=1,
-            border_color="#DCE4DF",
+            border_color="#DDE2D3",
         )
         # Sin propagación, el panel conserva el ancho del disparador y la
         # altura que marca la animación (los hijos no lo encogen).
@@ -217,8 +218,8 @@ class Dropdown(ctk.CTkFrame):
                 popup,
                 fg_color="transparent",
                 corner_radius=0,
-                scrollbar_button_color="#D7E1DA",
-                scrollbar_button_hover_color="#C2D1C7",
+                scrollbar_button_color=ARENA,
+                scrollbar_button_hover_color=VERDE_SALVIA,
             )
             lista.pack(fill="both", expand=True, padx=4, pady=4)
         else:

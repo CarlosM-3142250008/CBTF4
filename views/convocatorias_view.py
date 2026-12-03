@@ -22,17 +22,22 @@ except ImportError:
 from views.dropdown import Dropdown
 from views.icons import GRIS_OSCURO, icono
 from views.skeleton import SkeletonLista
+from views.palette import TEXTO_INVERSO
 from views.ui_utils import (
     COLOR_BORDE,
+    COLOR_EDITAR_FONDO,
+    COLOR_ENLACE,
     COLOR_INPUT_BG,
     COLOR_INPUT_BORDER,
     COLOR_NUEVO,
+    COLOR_PLACEHOLDER,
     COLOR_PRIMARIO,
     COLOR_PRIMARIO_HOVER,
     COLOR_SECUNDARIO,
     COLOR_SECUNDARIO_HOVER,
     COLOR_TEXTO,
     COLOR_TEXTO_SUAVE,
+    COLOR_TITULO,
     crear_badge,
     crear_boton_editar,
     crear_boton_eliminar,
@@ -60,11 +65,11 @@ class ConvocatoriasView(ctk.CTkFrame):
         self.grid_columnconfigure(1, weight=1)
         self.grid_rowconfigure(0, weight=1)
 
-        self.COLOR_LABEL = "#222222"
+        self.COLOR_LABEL = COLOR_TEXTO
         self.COLOR_ENTRY_BG = COLOR_INPUT_BG
         self.COLOR_ENTRY_BORDER = COLOR_INPUT_BORDER
-        self.COLOR_TEXT_INSIDE = "#111111"
-        self.COLOR_PLACEHOLDER = "#777777"
+        self.COLOR_TEXT_INSIDE = COLOR_TEXTO
+        self.COLOR_PLACEHOLDER = COLOR_PLACEHOLDER
 
         self.fecha_seleccionada = datetime.now().strftime("%Y-%m-%d")
 
@@ -106,7 +111,7 @@ class ConvocatoriasView(ctk.CTkFrame):
 
         ctk.CTkLabel(
             self.frame_form, text="TIPO DE SESIÓN",
-            font=fuente_etiqueta(9), text_color="#4B5563"
+            font=fuente_etiqueta(9), text_color=COLOR_TEXTO_SUAVE
         ).pack(anchor="w", padx=20, pady=(2, 0))
         self.combo_tipo = Dropdown(
             self.frame_form, values=["Ordinaria", "Extraordinaria"],
@@ -116,7 +121,7 @@ class ConvocatoriasView(ctk.CTkFrame):
 
         ctk.CTkLabel(
             self.frame_form, text="ACADEMIA / DESTINATARIO",
-            font=fuente_etiqueta(9), text_color="#4B5563"
+            font=fuente_etiqueta(9), text_color=COLOR_TEXTO_SUAVE
         ).pack(anchor="w", padx=20, pady=(2, 0))
         self.combo_academia = Dropdown(
             self.frame_form,
@@ -131,7 +136,7 @@ class ConvocatoriasView(ctk.CTkFrame):
 
         ctk.CTkLabel(
             self.frame_fechas, text="FECHA DE LA SESIÓN",
-            font=fuente_etiqueta(9), text_color="#4B5563"
+            font=fuente_etiqueta(9), text_color=COLOR_TEXTO_SUAVE
         ).grid(row=0, column=0, sticky="w")
         self.box_fecha = ctk.CTkFrame(self.frame_fechas, fg_color="transparent")
         self.box_fecha.grid(row=1, column=0, padx=(0, 5), sticky="ew")
@@ -148,7 +153,7 @@ class ConvocatoriasView(ctk.CTkFrame):
         self.entry_fecha.grid(row=0, column=0, padx=(0, 4), sticky="ew")
 
         self.btn_calendario_conv = ctk.CTkButton(
-            self.box_fecha, text="", image=icono("calendar", 16, "#FFFFFF"),
+            self.box_fecha, text="", image=icono("calendar", 16, TEXTO_INVERSO),
             width=36, height=30,
             fg_color=COLOR_SECUNDARIO, hover_color=COLOR_SECUNDARIO_HOVER,
             command=self.abrir_calendario_conv_popup
@@ -157,14 +162,14 @@ class ConvocatoriasView(ctk.CTkFrame):
 
         ctk.CTkLabel(
             self.frame_fechas, text="HORA (24 H)",
-            font=fuente_etiqueta(9), text_color="#4B5563"
+            font=fuente_etiqueta(9), text_color=COLOR_TEXTO_SUAVE
         ).grid(row=0, column=1, sticky="w")
         self.hora_picker = TimePicker(self.frame_fechas, initial="10:00")
         self.hora_picker.grid(row=1, column=1, padx=(5, 0), sticky="ew")
 
         ctk.CTkLabel(
             self.frame_form, text="DOCUMENTO OFICIAL / ACTA (OPCIONAL)",
-            font=fuente_etiqueta(9), text_color="#4B5563"
+            font=fuente_etiqueta(9), text_color=COLOR_TEXTO_SUAVE
         ).pack(anchor="w", padx=20, pady=(2, 0))
         self.entry_doc_oficial = ctk.CTkEntry(
             self.frame_form,
@@ -187,7 +192,7 @@ class ConvocatoriasView(ctk.CTkFrame):
 
         ctk.CTkLabel(
             self.frame_form, text="ORDEN DEL DÍA",
-            font=fuente_etiqueta(9), text_color="#4B5563"
+            font=fuente_etiqueta(9), text_color=COLOR_TEXTO_SUAVE
         ).pack(anchor="w", padx=20, pady=(2, 0))
         self.txt_orden_dia = ctk.CTkTextbox(
             self.frame_form, height=64, corner_radius=12,
@@ -205,16 +210,16 @@ class ConvocatoriasView(ctk.CTkFrame):
 
         self.btn_guardar = ctk.CTkButton(
             acciones_form, text="  Emitir Convocatoria",
-            image=icono("send", 16, "#FFFFFF"),
+            image=icono("send", 16, TEXTO_INVERSO),
             compound="left",
-            fg_color=COLOR_SECUNDARIO, hover_color=COLOR_SECUNDARIO_HOVER,
+            fg_color=COLOR_PRIMARIO, hover_color=COLOR_PRIMARIO_HOVER,
             font=fuente_titulo(12), height=38
         )
         self.btn_guardar.grid(row=0, column=0, sticky="ew")
 
         self.btn_cancelar_edicion = ctk.CTkButton(
             acciones_form, text="Cancelar", width=92,
-            fg_color="transparent", hover_color="#F0F4F1",
+            fg_color="transparent", hover_color="#EEF1E8",
             border_width=0, border_color=COLOR_BORDE,
             text_color=COLOR_TEXTO_SUAVE, font=fuente(10, "bold"),
             height=30, command=self._cancelar_edicion
@@ -246,14 +251,14 @@ class ConvocatoriasView(ctk.CTkFrame):
             encabezado, text="  Convocatorias Programadas",
             image=icono("calendar-days", 18, COLOR_PRIMARIO),
             compound="left",
-            font=fuente_titulo(17), text_color="#333333"
+            font=fuente_titulo(17), text_color=COLOR_TITULO
         )
         self.lbl_titulo_lista.grid(row=1, column=0, sticky="w")
 
         self.lbl_contador = ctk.CTkLabel(
             encabezado, text="",
             font=fuente_dato(10), text_color=COLOR_PRIMARIO,
-            fg_color="#EAF4EC", corner_radius=8, height=22
+            fg_color=COLOR_EDITAR_FONDO, corner_radius=8, height=22
         )
         self.lbl_contador.grid(row=1, column=1, sticky="e")
 
@@ -265,13 +270,13 @@ class ConvocatoriasView(ctk.CTkFrame):
         self.seg_vista_lista = ctk.CTkSegmentedButton(
             barra_tabs,
             values=[TAB_PROGRAMADAS, TAB_HISTORIA],
-            fg_color="#F2F5F3",
-            selected_color=COLOR_PRIMARIO,
-            selected_hover_color=COLOR_PRIMARIO_HOVER,
-            unselected_color="#E5ECE7",
-            unselected_hover_color="#D7E3DB",
-            text_color="#1F2937",
-            text_color_disabled="#9CA3AF",
+            fg_color="#E1E5D7",
+            selected_color="#C7CBB8",
+            selected_hover_color="#BAC0A9",
+            unselected_color="#E1E5D7",
+            unselected_hover_color="#D8DDCC",
+            text_color=COLOR_TITULO,
+            text_color_disabled="#A9B29F",
             border_width=0,
             corner_radius=10,
             height=30,
@@ -282,8 +287,8 @@ class ConvocatoriasView(ctk.CTkFrame):
         self.seg_vista_lista.grid(row=0, column=0, sticky="ew")
 
         self.frame_filtros = ctk.CTkFrame(
-            self.frame_lista, fg_color="#F8FAF9", corner_radius=14,
-            border_width=0, border_color="#E8EDEA"
+            self.frame_lista, fg_color="#F7F8F2", corner_radius=14,
+            border_width=0, border_color="#E3E7D9"
         )
         self.frame_filtros.grid(row=2, column=0, sticky="ew", padx=15, pady=(0, 8))
         self.frame_filtros.grid_columnconfigure(0, weight=1)
@@ -295,7 +300,7 @@ class ConvocatoriasView(ctk.CTkFrame):
             placeholder_text="Buscar por academia, tipo, orden o documento...",
             fg_color="white", border_color=COLOR_INPUT_BORDER,
             text_color=self.COLOR_TEXT_INSIDE,
-            placeholder_text_color="#8A8F98",
+            placeholder_text_color=COLOR_PLACEHOLDER,
             font=fuente(11), height=32
         )
         self.entry_busqueda.grid(row=0, column=0, columnspan=3, padx=10, pady=(9, 4), sticky="ew")
@@ -306,7 +311,7 @@ class ConvocatoriasView(ctk.CTkFrame):
             placeholder_text="Fecha evento (AAAA-MM-DD o AAAA-MM)",
             fg_color="white", border_color=COLOR_INPUT_BORDER,
             text_color=self.COLOR_TEXT_INSIDE,
-            placeholder_text_color="#8A8F98",
+            placeholder_text_color=COLOR_PLACEHOLDER,
             font=fuente_dato(10), height=28
         )
         self.entry_fecha_filtro.grid(row=1, column=0, padx=(10, 4), pady=3, sticky="ew")
@@ -315,7 +320,7 @@ class ConvocatoriasView(ctk.CTkFrame):
         self.btn_calendario_filtro = ctk.CTkButton(
             self.frame_filtros, text="", image=icono("calendar", 14, COLOR_PRIMARIO),
             width=30, height=28,
-            fg_color="#EAF4EC", hover_color="#D8EBDD",
+            fg_color=COLOR_EDITAR_FONDO, hover_color="#DCE2CF",
             command=lambda: self._abrir_calendario_filtro(self.entry_fecha_filtro)
         )
         self.btn_calendario_filtro.grid(row=1, column=1, padx=(0, 4), pady=3)
@@ -356,8 +361,8 @@ class ConvocatoriasView(ctk.CTkFrame):
             pie_filtros, text="  Limpiar filtros", width=104, height=24,
             image=icono("x", 11, COLOR_PRIMARIO),
             compound="left",
-            fg_color="transparent", hover_color="#EAF4EC",
-            border_width=0, border_color="#D5E3D8",
+            fg_color="transparent", hover_color="#EEF1E8",
+            border_width=0, border_color="#DDE2D3",
             text_color=COLOR_PRIMARIO, font=fuente(10, "bold"),
             command=self.limpiar_filtros
         ).grid(row=0, column=1, sticky="e")
@@ -553,14 +558,18 @@ class ConvocatoriasView(ctk.CTkFrame):
             ).grid(row=0, column=0, sticky="w")
 
             tipo = conv.get("tipo") or "—"
-            color_tipo = COLOR_SECUNDARIO if tipo == "Extraordinaria" else "#6B7280"
+            if tipo == "Extraordinaria":
+                badge_tipo = dict(color=COLOR_SECUNDARIO, text_color=TEXTO_INVERSO)
+            else:
+                badge_tipo = dict(color="#E3E7D9", text_color=COLOR_PRIMARIO)
             crear_badge(
-                top_frame, tipo.upper(), color=color_tipo, ancho=105
+                top_frame, tipo.upper(), ancho=105, **badge_tipo
             ).grid(row=0, column=1, padx=(8, 0), sticky="e")
 
             if es_historia:
                 crear_badge(
-                    top_frame, "ARCHIVADA", color="#6B7280", ancho=82
+                    top_frame, "ARCHIVADA", color="#E3E7D9",
+                    text_color="#52624C", ancho=82
                 ).grid(row=0, column=2, padx=(6, 0), sticky="e")
             elif es_nuevo:
                 crear_badge(
@@ -594,10 +603,10 @@ class ConvocatoriasView(ctk.CTkFrame):
                 ctk.CTkLabel(
                     card,
                     text=f"  Acta / Doc. oficial: {conv['documento_oficial']}",
-                    image=icono("file-text", 13, "#2B7BB9"),
+                    image=icono("file-text", 13, COLOR_ENLACE),
                     compound="left",
                     font=fuente_dato(10),
-                    text_color="#2B7BB9",
+                    text_color=COLOR_ENLACE,
                     anchor="w",
                 ).pack(anchor="w", padx=12, pady=(3, 0))
 
@@ -648,7 +657,7 @@ class ConvocatoriasView(ctk.CTkFrame):
         )
         self.btn_guardar.configure(
             text="  Guardar cambios",
-            image=icono("save", 16, "#FFFFFF"),
+            image=icono("save", 16, TEXTO_INVERSO),
             fg_color=COLOR_PRIMARIO,
             hover_color=COLOR_PRIMARIO_HOVER,
         )
@@ -697,9 +706,9 @@ class ConvocatoriasView(ctk.CTkFrame):
         )
         self.btn_guardar.configure(
             text="  Emitir Convocatoria",
-            image=icono("send", 16, "#FFFFFF"),
-            fg_color=COLOR_SECUNDARIO,
-            hover_color=COLOR_SECUNDARIO_HOVER,
+            image=icono("send", 16, TEXTO_INVERSO),
+            fg_color=COLOR_PRIMARIO,
+            hover_color=COLOR_PRIMARIO_HOVER,
         )
         self.btn_cancelar_edicion.grid_remove()
         self.limpiar_formulario()

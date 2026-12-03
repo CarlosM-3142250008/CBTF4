@@ -25,11 +25,18 @@ except ImportError:
 from views.dropdown import Dropdown
 from views.icons import GRIS_OSCURO, icono
 from views.skeleton import SkeletonLista
+from views.palette import TEXTO_INVERSO
 from views.ui_utils import (
     COLOR_BORDE,
+    COLOR_EDITAR_FONDO,
+    COLOR_ELIMINAR,
+    COLOR_ELIMINAR_BORDE,
+    COLOR_ELIMINAR_FONDO,
+    COLOR_ENLACE,
     COLOR_INPUT_BG,
     COLOR_INPUT_BORDER,
     COLOR_NUEVO,
+    COLOR_PLACEHOLDER,
     COLOR_PRIMARIO,
     COLOR_PRIMARIO_HOVER,
     COLOR_SECUNDARIO,
@@ -59,11 +66,11 @@ class AvisosMaterialesView(ctk.CTkFrame):
         self.grid_rowconfigure(0, weight=1)
 
         # Paleta de colores clara y uniforme
-        self.COLOR_LABEL = "#222222"
+        self.COLOR_LABEL = COLOR_TEXTO
         self.COLOR_ENTRY_BG = COLOR_INPUT_BG
         self.COLOR_ENTRY_BORDER = COLOR_INPUT_BORDER
-        self.COLOR_TEXT_INSIDE = "#111111"
-        self.COLOR_PLACEHOLDER = "#777777"
+        self.COLOR_TEXT_INSIDE = COLOR_TEXTO
+        self.COLOR_PLACEHOLDER = COLOR_PLACEHOLDER
 
         self.fecha_seleccionada = datetime.now().strftime("%Y-%m-%d")
 
@@ -125,13 +132,13 @@ class AvisosMaterialesView(ctk.CTkFrame):
         self.lbl_contador_avisos = ctk.CTkLabel(
             encabezado, text="0",
             font=fuente_dato(10), text_color=COLOR_PRIMARIO,
-            fg_color="#EAF4EC", corner_radius=8, height=22, width=42
+            fg_color=COLOR_EDITAR_FONDO, corner_radius=8, height=22, width=42
         )
         self.lbl_contador_avisos.grid(row=1, column=1, sticky="w", padx=(8, 0))
 
         self.btn_nuevo_aviso = ctk.CTkButton(
             encabezado, text="  Nuevo aviso", width=112, height=28,
-            image=icono("plus", 14, "#FFFFFF"),
+            image=icono("plus", 14, TEXTO_INVERSO),
             compound="left",
             fg_color=COLOR_PRIMARIO, hover_color=COLOR_PRIMARIO_HOVER,
             font=fuente_titulo(10), command=self._alternar_formulario_aviso
@@ -146,8 +153,8 @@ class AvisosMaterialesView(ctk.CTkFrame):
 
         # Formulario plegable de avisos
         self.frame_formulario_aviso = ctk.CTkFrame(
-            self.panel_avisos, fg_color="#F8FAF9", corner_radius=14,
-            border_width=0, border_color="#E8EDEA"
+            self.panel_avisos, fg_color="#F7F8F2", corner_radius=14,
+            border_width=0, border_color="#E3E7D9"
         )
         self.frame_formulario_aviso.grid(row=1, column=0, sticky="ew", padx=12, pady=(5, 8))
         self.frame_formulario_aviso.grid_columnconfigure((0, 1), weight=1)
@@ -209,7 +216,7 @@ class AvisosMaterialesView(ctk.CTkFrame):
         self.entry_aviso_fecha.grid(row=0, column=0, padx=(0, 4), sticky="ew")
 
         self.btn_calendario_avisos = ctk.CTkButton(
-            self.box_fecha, text="", image=icono("calendar", 16, "#FFFFFF"),
+            self.box_fecha, text="", image=icono("calendar", 16, TEXTO_INVERSO),
             width=34, height=30,
             fg_color=COLOR_SECUNDARIO, hover_color=COLOR_SECUNDARIO_HOVER,
             command=self.abrir_calendario_avisos_popup
@@ -231,7 +238,7 @@ class AvisosMaterialesView(ctk.CTkFrame):
 
         self.btn_guardar_aviso = ctk.CTkButton(
             self.frame_formulario_aviso, text="  Publicar aviso",
-            image=icono("send", 14, "#FFFFFF"),
+            image=icono("send", 14, TEXTO_INVERSO),
             compound="left",
             fg_color=COLOR_SECUNDARIO, hover_color=COLOR_SECUNDARIO_HOVER,
             font=fuente_titulo(10), height=32
@@ -240,7 +247,7 @@ class AvisosMaterialesView(ctk.CTkFrame):
 
         self.btn_cancelar_aviso = ctk.CTkButton(
             self.frame_formulario_aviso, text="Cancelar",
-            fg_color="transparent", hover_color="#EAF4EC",
+            fg_color="transparent", hover_color=COLOR_EDITAR_FONDO,
             border_width=0, border_color=COLOR_BORDE,
             text_color=COLOR_TEXTO_SUAVE, font=fuente(10, "bold"),
             height=32, command=self._cancelar_edicion_aviso
@@ -251,8 +258,8 @@ class AvisosMaterialesView(ctk.CTkFrame):
 
         # Búsqueda y filtros de avisos
         self.frame_filtros_avisos = ctk.CTkFrame(
-            self.panel_avisos, fg_color="#F8FAF9", corner_radius=14,
-            border_width=0, border_color="#E8EDEA"
+            self.panel_avisos, fg_color="#F7F8F2", corner_radius=14,
+            border_width=0, border_color="#E3E7D9"
         )
         self.frame_filtros_avisos.grid(row=2, column=0, sticky="ew", padx=12, pady=(0, 7))
         self.frame_filtros_avisos.grid_columnconfigure(0, weight=1)
@@ -264,7 +271,7 @@ class AvisosMaterialesView(ctk.CTkFrame):
             placeholder_text="Buscar aviso...",
             fg_color="white", border_color=COLOR_INPUT_BORDER,
             text_color=self.COLOR_TEXT_INSIDE,
-            placeholder_text_color="#8A8F98", font=fuente(11), height=30
+            placeholder_text_color=COLOR_PLACEHOLDER, font=fuente(11), height=30
         )
         self.entry_busqueda_avisos.grid(
             row=0, column=0, columnspan=3, padx=9, pady=(8, 4), sticky="ew"
@@ -278,7 +285,7 @@ class AvisosMaterialesView(ctk.CTkFrame):
             placeholder_text="Fecha evento (AAAA-MM-DD)",
             fg_color="white", border_color=COLOR_INPUT_BORDER,
             text_color=self.COLOR_TEXT_INSIDE,
-            placeholder_text_color="#8A8F98", font=fuente_dato(10), height=27
+            placeholder_text_color=COLOR_PLACEHOLDER, font=fuente_dato(10), height=27
         )
         self.entry_fecha_evento_filtro.grid(row=1, column=0, padx=(9, 4), pady=3, sticky="ew")
         self.entry_fecha_evento_filtro.bind(
@@ -289,7 +296,7 @@ class AvisosMaterialesView(ctk.CTkFrame):
             self.frame_filtros_avisos, text="",
             image=icono("calendar", 13, COLOR_PRIMARIO),
             width=29, height=27,
-            fg_color="#EAF4EC", hover_color="#D8EBDD",
+            fg_color=COLOR_EDITAR_FONDO, hover_color="#DCE2CF",
             command=lambda: self._abrir_calendario_filtro(
                 self.entry_fecha_evento_filtro, self._aplicar_filtros_avisos
             )
@@ -326,8 +333,8 @@ class AvisosMaterialesView(ctk.CTkFrame):
             pie, text="  Limpiar", width=80, height=23,
             image=icono("x", 10, COLOR_PRIMARIO),
             compound="left",
-            fg_color="transparent", hover_color="#EAF4EC",
-            border_width=0, border_color="#D5E3D8",
+            fg_color="transparent", hover_color=COLOR_EDITAR_FONDO,
+            border_width=0, border_color="#DDE2D3",
             text_color=COLOR_PRIMARIO, font=fuente(10, "bold"),
             command=self.limpiar_filtros_avisos
         ).grid(row=0, column=1, sticky="e")
@@ -370,13 +377,13 @@ class AvisosMaterialesView(ctk.CTkFrame):
         self.lbl_contador_materiales = ctk.CTkLabel(
             encabezado, text="0",
             font=fuente_dato(10), text_color=COLOR_SECUNDARIO,
-            fg_color="#F7EFE6", corner_radius=8, height=22, width=42
+            fg_color="#EDEEE3", corner_radius=8, height=22, width=42
         )
         self.lbl_contador_materiales.grid(row=1, column=1, sticky="w", padx=(8, 0))
 
         self.btn_nuevo_material = ctk.CTkButton(
             encabezado, text="  Nuevo material", width=124, height=28,
-            image=icono("plus", 14, "#FFFFFF"),
+            image=icono("plus", 14, TEXTO_INVERSO),
             compound="left",
             fg_color=COLOR_SECUNDARIO, hover_color=COLOR_SECUNDARIO_HOVER,
             font=fuente_titulo(10), command=self._alternar_formulario_material
@@ -391,8 +398,8 @@ class AvisosMaterialesView(ctk.CTkFrame):
 
         # Formulario plegable de materiales
         self.frame_formulario_material = ctk.CTkFrame(
-            self.panel_materiales, fg_color="#FCF9F5", corner_radius=14,
-            border_width=0, border_color="#F0E4D7"
+            self.panel_materiales, fg_color="#F7F6F0", corner_radius=14,
+            border_width=0, border_color="#E6E3D6"
         )
         self.frame_formulario_material.grid(row=1, column=0, sticky="ew", padx=12, pady=(5, 8))
         self.frame_formulario_material.grid_columnconfigure((0, 1), weight=1)
@@ -452,7 +459,7 @@ class AvisosMaterialesView(ctk.CTkFrame):
 
         self.btn_guardar_material = ctk.CTkButton(
             self.frame_formulario_material, text="  Guardar material",
-            image=icono("save", 14, "#FFFFFF"),
+            image=icono("save", 14, TEXTO_INVERSO),
             compound="left",
             fg_color=COLOR_SECUNDARIO, hover_color=COLOR_SECUNDARIO_HOVER,
             font=fuente_titulo(10), height=32
@@ -461,7 +468,7 @@ class AvisosMaterialesView(ctk.CTkFrame):
 
         self.btn_cancelar_material = ctk.CTkButton(
             self.frame_formulario_material, text="Cancelar",
-            fg_color="transparent", hover_color="#F7EFE6",
+            fg_color="transparent", hover_color="#EDEEE3",
             border_width=0, border_color=COLOR_BORDE,
             text_color=COLOR_TEXTO_SUAVE, font=fuente(10, "bold"),
             height=32, command=self._cancelar_edicion_material
@@ -470,7 +477,7 @@ class AvisosMaterialesView(ctk.CTkFrame):
 
         # Carga múltiple de archivos (solo administrador)
         self.frame_archivos = ctk.CTkFrame(
-            self.frame_formulario_material, fg_color="#F8FAF9", corner_radius=12,
+            self.frame_formulario_material, fg_color="#F7F8F2", corner_radius=12,
             border_width=0, border_color=COLOR_BORDE
         )
         self.frame_archivos.grid(row=9, column=0, columnspan=2, padx=12, pady=(3, 10), sticky="ew")
@@ -503,7 +510,7 @@ class AvisosMaterialesView(ctk.CTkFrame):
 
         self.btn_seleccionar_archivos = ctk.CTkButton(
             acciones_archivos, text="  Seleccionar", width=118, height=28,
-            image=icono("folder-open", 14, "#FFFFFF"),
+            image=icono("folder-open", 14, TEXTO_INVERSO),
             compound="left",
             fg_color=COLOR_SECUNDARIO, hover_color=COLOR_SECUNDARIO_HOVER,
             font=fuente(11, "bold"), command=self.seleccionar_archivos
@@ -518,7 +525,7 @@ class AvisosMaterialesView(ctk.CTkFrame):
 
         self.btn_subir_archivos = ctk.CTkButton(
             acciones_archivos, text="  Subir", width=88, height=28,
-            image=icono("upload", 13, "#FFFFFF"),
+            image=icono("upload", 13, TEXTO_INVERSO),
             compound="left",
             fg_color=COLOR_PRIMARIO, hover_color=COLOR_PRIMARIO_HOVER,
             font=fuente(11, "bold"), state="disabled"
@@ -537,8 +544,8 @@ class AvisosMaterialesView(ctk.CTkFrame):
 
         # Búsqueda y filtros de materiales
         self.frame_filtros_materiales = ctk.CTkFrame(
-            self.panel_materiales, fg_color="#FCF9F5", corner_radius=14,
-            border_width=0, border_color="#F0E4D7"
+            self.panel_materiales, fg_color="#F7F6F0", corner_radius=14,
+            border_width=0, border_color="#E6E3D6"
         )
         self.frame_filtros_materiales.grid(row=2, column=0, sticky="ew", padx=12, pady=(0, 7))
         self.frame_filtros_materiales.grid_columnconfigure(0, weight=1)
@@ -550,7 +557,7 @@ class AvisosMaterialesView(ctk.CTkFrame):
             placeholder_text="Buscar material...",
             fg_color="white", border_color=COLOR_INPUT_BORDER,
             text_color=self.COLOR_TEXT_INSIDE,
-            placeholder_text_color="#8A8F98", font=fuente(11), height=30
+            placeholder_text_color=COLOR_PLACEHOLDER, font=fuente(11), height=30
         )
         self.entry_busqueda_materiales.grid(
             row=0, column=0, columnspan=3, padx=9, pady=(8, 4), sticky="ew"
@@ -564,7 +571,7 @@ class AvisosMaterialesView(ctk.CTkFrame):
             placeholder_text="Fecha publicación (AAAA-MM-DD)",
             fg_color="white", border_color=COLOR_INPUT_BORDER,
             text_color=self.COLOR_TEXT_INSIDE,
-            placeholder_text_color="#8A8F98", font=fuente_dato(10), height=27
+            placeholder_text_color=COLOR_PLACEHOLDER, font=fuente_dato(10), height=27
         )
         self.entry_fecha_publicacion_filtro.grid(
             row=1, column=0, padx=(9, 4), pady=3, sticky="ew"
@@ -577,7 +584,7 @@ class AvisosMaterialesView(ctk.CTkFrame):
             self.frame_filtros_materiales, text="",
             image=icono("calendar", 13, COLOR_SECUNDARIO),
             width=29, height=27,
-            fg_color="#F7EFE6", hover_color="#EEDDCB",
+            fg_color="#EDEEE3", hover_color="#E1E4D6",
             command=lambda: self._abrir_calendario_filtro(
                 self.entry_fecha_publicacion_filtro, self._aplicar_filtros_materiales
             )
@@ -613,8 +620,8 @@ class AvisosMaterialesView(ctk.CTkFrame):
             pie, text="  Limpiar", width=80, height=23,
             image=icono("x", 10, COLOR_SECUNDARIO),
             compound="left",
-            fg_color="transparent", hover_color="#F7EFE6",
-            border_width=0, border_color="#EADAC9",
+            fg_color="transparent", hover_color="#EDEEE3",
+            border_width=0, border_color="#E6E3D6",
             text_color=COLOR_SECUNDARIO, font=fuente(10, "bold"),
             command=self.limpiar_filtros_materiales
         ).grid(row=0, column=1, sticky="e")
@@ -679,7 +686,7 @@ class AvisosMaterialesView(ctk.CTkFrame):
         self.frame_filtros_avisos.grid_remove()
         self._form_aviso_visible = True
         self.btn_nuevo_aviso.configure(
-            text="  Cerrar", image=icono("x", 14, "#FFFFFF")
+            text="  Cerrar", image=icono("x", 14, TEXTO_INVERSO)
         )
 
     def _ocultar_formulario_aviso(self):
@@ -689,7 +696,7 @@ class AvisosMaterialesView(ctk.CTkFrame):
         self.frame_filtros_avisos.grid()
         self._form_aviso_visible = False
         self.btn_nuevo_aviso.configure(
-            text="  Nuevo aviso", image=icono("plus", 14, "#FFFFFF")
+            text="  Nuevo aviso", image=icono("plus", 14, TEXTO_INVERSO)
         )
 
     def _cancelar_edicion_aviso(self):
@@ -708,7 +715,7 @@ class AvisosMaterialesView(ctk.CTkFrame):
         )
         self.btn_guardar_aviso.configure(
             text="  Guardar cambios",
-            image=icono("save", 14, "#FFFFFF"),
+            image=icono("save", 14, TEXTO_INVERSO),
             fg_color=COLOR_PRIMARIO,
             hover_color=COLOR_PRIMARIO_HOVER
         )
@@ -744,7 +751,7 @@ class AvisosMaterialesView(ctk.CTkFrame):
         )
         self.btn_guardar_aviso.configure(
             text="  Publicar aviso",
-            image=icono("send", 14, "#FFFFFF"),
+            image=icono("send", 14, TEXTO_INVERSO),
             fg_color=COLOR_SECUNDARIO,
             hover_color=COLOR_SECUNDARIO_HOVER
         )
@@ -778,7 +785,7 @@ class AvisosMaterialesView(ctk.CTkFrame):
         self.frame_filtros_materiales.grid_remove()
         self._form_material_visible = True
         self.btn_nuevo_material.configure(
-            text="  Cerrar", image=icono("x", 14, "#FFFFFF")
+            text="  Cerrar", image=icono("x", 14, TEXTO_INVERSO)
         )
 
     def _ocultar_formulario_material(self):
@@ -788,7 +795,7 @@ class AvisosMaterialesView(ctk.CTkFrame):
         self.frame_filtros_materiales.grid()
         self._form_material_visible = False
         self.btn_nuevo_material.configure(
-            text="  Nuevo material", image=icono("plus", 14, "#FFFFFF")
+            text="  Nuevo material", image=icono("plus", 14, TEXTO_INVERSO)
         )
 
     def _cancelar_edicion_material(self):
@@ -807,7 +814,7 @@ class AvisosMaterialesView(ctk.CTkFrame):
         )
         self.btn_guardar_material.configure(
             text="  Guardar cambios",
-            image=icono("save", 14, "#FFFFFF"),
+            image=icono("save", 14, TEXTO_INVERSO),
             fg_color=COLOR_PRIMARIO,
             hover_color=COLOR_PRIMARIO_HOVER
         )
@@ -836,7 +843,7 @@ class AvisosMaterialesView(ctk.CTkFrame):
         )
         self.btn_guardar_material.configure(
             text="  Guardar material",
-            image=icono("save", 14, "#FFFFFF"),
+            image=icono("save", 14, TEXTO_INVERSO),
             fg_color=COLOR_SECUNDARIO,
             hover_color=COLOR_SECUNDARIO_HOVER
         )
@@ -1190,10 +1197,10 @@ class AvisosMaterialesView(ctk.CTkFrame):
             ).pack(side="left", pady=4)
 
             ctk.CTkButton(
-                fila, text="", image=icono("x", 12, "#B03A2E"),
+                fila, text="", image=icono("x", 12, COLOR_ELIMINAR),
                 width=28, height=22,
-                fg_color="transparent", hover_color="#FDEDEC",
-                border_width=0, border_color="#E6B0AA",
+                fg_color="transparent", hover_color=COLOR_ELIMINAR_FONDO,
+                border_width=0, border_color=COLOR_ELIMINAR_BORDE,
                 command=lambda r=ruta: self.quitar_archivo(r)
             ).pack(side="right", padx=6, pady=3)
 
@@ -1484,9 +1491,9 @@ class AvisosMaterialesView(ctk.CTkFrame):
             icono_enlace = "paperclip" if os.path.isfile(enlace_material or "") else "link"
             etiqueta_enlace = ctk.CTkLabel(
                 card, text="  " + self._texto_enlace(enlace_material),
-                image=icono(icono_enlace, 12, "#2B7BB9"),
+                image=icono(icono_enlace, 12, COLOR_ENLACE),
                 compound="left",
-                font=fuente_dato(9, "underline"), text_color="#2B7BB9",
+                font=fuente_dato(9, "underline"), text_color=COLOR_ENLACE,
                 cursor="hand2", anchor="w", justify="left", wraplength=250
             )
             etiqueta_enlace.pack(anchor="w", padx=10, pady=(0, 3))

@@ -11,19 +11,30 @@ import os
 import customtkinter as ctk
 from PIL import Image
 
+from views.palette import (
+    ELIMINAR,
+    TEXTO,
+    TEXTO_INVERSO,
+    TEXTO_SUAVE,
+    VERDE_BOSQUE,
+    VERDE_PRIMARIO,
+    VERDE_SALVIA,
+)
+
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 ICONOS_DIR = os.path.join(BASE_DIR, "assets", "icons", "png")
 
-# Colores de la paleta institucional usados por los iconos.
-VERDE = "#1D6F23"
-VERDE_OSCURO = "#14532D"
-BRONCE = "#A3723E"
-AZUL = "#2B7BB9"
-GRIS = "#6B7280"
-GRIS_OSCURO = "#374151"
-TINTA = "#1F2937"
-BLANCO = "#F7F5EF"
-ROJO = "#B03A2E"
+# Alias históricos: muchas vistas importan estos nombres. Se conservan para
+# no tocar su API, pero todos apuntan ya a la paleta institucional.
+VERDE = VERDE_PRIMARIO
+VERDE_OSCURO = VERDE_BOSQUE
+BRONCE = VERDE_SALVIA
+AZUL = VERDE_SALVIA
+GRIS = TEXTO_SUAVE
+GRIS_OSCURO = TEXTO_SUAVE
+TINTA = TEXTO
+BLANCO = TEXTO_INVERSO
+ROJO = ELIMINAR
 
 
 def _color_rgba(color):

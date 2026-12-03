@@ -5,6 +5,13 @@ from datetime import datetime
 import customtkinter as ctk
 
 from views.icons import GRIS_OSCURO, icono
+from views.palette import (
+    ACENTO_HOVER,
+    TEXTO,
+    TEXTO_INVERSO,
+    TEXTO_SUAVE,
+    VERDE_PRIMARIO,
+)
 from views.typography import (
     fuente,
     fuente_dato,
@@ -14,13 +21,13 @@ from views.typography import (
 )
 
 
-COLOR_PRIMARIO = "#1D6F23"
-COLOR_PRIMARIO_HOVER = "#15531A"
-COLOR_CAJA = "#F0F4F1"
-COLOR_CAJA_HOVER = "#E3ECE6"
-COLOR_BORDE = "#CCCCCC"
-COLOR_TEXTO = "#111827"
-COLOR_TEXTO_SUAVE = "#6B7280"
+COLOR_PRIMARIO = VERDE_PRIMARIO
+COLOR_PRIMARIO_HOVER = ACENTO_HOVER
+COLOR_CAJA = "#F2F4EC"
+COLOR_CAJA_HOVER = "#E9EDE0"
+COLOR_BORDE = "#DDE2D3"
+COLOR_TEXTO = TEXTO
+COLOR_TEXTO_SUAVE = TEXTO_SUAVE
 COLOR_FONDO_POPUP = "#FFFFFF"
 
 
@@ -198,7 +205,7 @@ class TimePicker(ctk.CTkFrame):
                 boton.configure(
                     fg_color=COLOR_PRIMARIO if es_seleccionado else "transparent",
                     hover_color=COLOR_PRIMARIO_HOVER if es_seleccionado else COLOR_CAJA,
-                    text_color="#FFFFFF" if es_seleccionado else COLOR_TEXTO,
+                    text_color=TEXTO_INVERSO if es_seleccionado else COLOR_TEXTO,
                     font=fuente_dato(11, "bold" if es_seleccionado else "normal"),
                 )
             for valor, boton in botones_minuto.items():
@@ -206,7 +213,7 @@ class TimePicker(ctk.CTkFrame):
                 boton.configure(
                     fg_color=COLOR_PRIMARIO if es_seleccionado else "transparent",
                     hover_color=COLOR_PRIMARIO_HOVER if es_seleccionado else COLOR_CAJA,
-                    text_color="#FFFFFF" if es_seleccionado else COLOR_TEXTO,
+                    text_color=TEXTO_INVERSO if es_seleccionado else COLOR_TEXTO,
                     font=fuente_dato(11, "bold" if es_seleccionado else "normal"),
                 )
             lbl_preview.configure(text=f"{seleccion['hora']:02d}:{seleccion['minuto']:02d}")
@@ -224,7 +231,7 @@ class TimePicker(ctk.CTkFrame):
 
             scroll = ctk.CTkScrollableFrame(
                 marco,
-                fg_color="#FAFBFC",
+                fg_color="#F8F9F3",
                 corner_radius=10,
                 width=130,
                 height=190,
@@ -315,7 +322,7 @@ class TimePicker(ctk.CTkFrame):
             corner_radius=10,
             fg_color=COLOR_PRIMARIO,
             hover_color=COLOR_PRIMARIO_HOVER,
-            text_color="white",
+            text_color=TEXTO_INVERSO,
             font=fuente_titulo(10),
             command=confirmar,
         )

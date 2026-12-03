@@ -2,6 +2,17 @@ import calendar
 from datetime import datetime, date, timedelta
 import customtkinter as ctk
 
+from views.palette import (
+    ARENA,
+    ARENA_ACTIVA,
+    BORDE,
+    TEXTO,
+    TEXTO_INVERSO,
+    TEXTO_SUAVE,
+    TEXTO_TITULO,
+    VERDE_BOSQUE,
+    VERDE_PRIMARIO,
+)
 from views.typography import (
     fuente,
     fuente_dato,
@@ -16,7 +27,7 @@ class CustomCalendar(ctk.CTkFrame):
         self.selected_date = datetime.now()
         
         # Contenedor principal del calendario
-        self.main_frame = ctk.CTkFrame(self, fg_color="white", corner_radius=14, border_width=0, border_color="#D0D0D0")
+        self.main_frame = ctk.CTkFrame(self, fg_color="#FFFFFF", corner_radius=14, border_width=0, border_color=BORDE)
         self.main_frame.pack(fill="both", expand=True, padx=2, pady=2)
         
         self.render_calendar()
@@ -48,7 +59,7 @@ class CustomCalendar(ctk.CTkFrame):
 
         btn_prev = ctk.CTkButton(
             header_frame, text="◀", width=32, height=26,
-            fg_color="#F0F0F0", text_color="#1D6F23", hover_color="#E0E0E0",
+            fg_color="#EFF1E8", text_color=VERDE_PRIMARIO, hover_color="#E1E5D7",
             font=fuente(12, "bold"), command=self.mes_anterior
         )
         btn_prev.grid(row=0, column=0, padx=5)
@@ -57,13 +68,13 @@ class CustomCalendar(ctk.CTkFrame):
         year_str = self.selected_date.strftime("%Y")
         lbl_header = ctk.CTkLabel(
             header_frame, text=f"{month_name} {year_str}",
-            font=fuente_display(15, "bold"), text_color="#333333"
+            font=fuente_display(15, "bold"), text_color=TEXTO_TITULO
         )
         lbl_header.grid(row=0, column=1)
 
         btn_next = ctk.CTkButton(
             header_frame, text="▶", width=32, height=26,
-            fg_color="#F0F0F0", text_color="#1D6F23", hover_color="#E0E0E0",
+            fg_color="#EFF1E8", text_color=VERDE_PRIMARIO, hover_color="#E1E5D7",
             font=fuente(12, "bold"), command=self.mes_siguiente
         )
         btn_next.grid(row=0, column=2, padx=5)
@@ -71,7 +82,7 @@ class CustomCalendar(ctk.CTkFrame):
         # Encabezado de los días de la semana
         days = ["Lu", "Ma", "Mi", "Ju", "Vi", "Sá", "Do"]
         for i, day in enumerate(days):
-            lbl_day = ctk.CTkLabel(self.main_frame, text=day.upper(), font=fuente_etiqueta(8), text_color="#888888")
+            lbl_day = ctk.CTkLabel(self.main_frame, text=day.upper(), font=fuente_etiqueta(8), text_color=TEXTO_SUAVE)
             lbl_day.grid(row=1, column=i, pady=5)
 
         # Matriz de días del mes
@@ -89,11 +100,11 @@ class CustomCalendar(ctk.CTkFrame):
                     is_selected = (day_num == self.selected_date.day)
 
                     if is_selected:
-                        color_fondo, color_hover, color_texto = "#1D6F23", "#15531A", "white"
+                        color_fondo, color_hover, color_texto = VERDE_PRIMARIO, "#324B34", TEXTO_INVERSO
                     elif is_today:
-                        color_fondo, color_hover, color_texto = "#E0E0E0", "#CFD8D2", "#1D6F23"
+                        color_fondo, color_hover, color_texto = ARENA, ARENA_ACTIVA, VERDE_BOSQUE
                     else:
-                        color_fondo, color_hover, color_texto = "white", "#EEF4F0", "black"
+                        color_fondo, color_hover, color_texto = "#FFFFFF", "#F2F4EC", TEXTO
 
                     btn = ctk.CTkButton(
                         self.main_frame,

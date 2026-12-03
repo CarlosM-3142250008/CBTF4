@@ -11,7 +11,18 @@ from views.typography import (
     fuente_etiqueta,
     fuente_titulo,
 )
-from views.ui_utils import crear_tarjeta_tinte
+from views.palette import TEXTO_INVERSO
+from views.ui_utils import (
+    COLOR_EDITAR_FONDO,
+    COLOR_INPUT_BG,
+    COLOR_PRIMARIO,
+    COLOR_PRIMARIO_HOVER,
+    COLOR_SECUNDARIO,
+    COLOR_TEXTO,
+    COLOR_TEXTO_SUAVE,
+    COLOR_TITULO,
+    crear_tarjeta_tinte,
+)
 
 
 MESES_ES = [
@@ -29,8 +40,8 @@ class AsistenciaView(ctk.CTkFrame):
         self.grid_columnconfigure(0, weight=1)
         self.grid_rowconfigure(0, weight=1)
 
-        self.COLOR_LABEL = "#222222"
-        self.COLOR_ENTRY_BG = "#F0F4F1"
+        self.COLOR_LABEL = COLOR_TEXTO
+        self.COLOR_ENTRY_BG = COLOR_INPUT_BG
 
         hoy = date.today()
         self.fecha_seleccionada = hoy
@@ -76,10 +87,10 @@ class AsistenciaView(ctk.CTkFrame):
         self.btn_guardar_asistencia = ctk.CTkButton(
             barra_inferior,
             text="  Guardar asistencia de la sesión",
-            image=icono("save", 17, "#FFFFFF"),
+            image=icono("save", 17, TEXTO_INVERSO),
             compound="left",
-            fg_color="#A3723E",
-            hover_color="#8B5E34",
+            fg_color=COLOR_PRIMARIO,
+            hover_color=COLOR_PRIMARIO_HOVER,
             font=fuente_titulo(12),
             height=42,
             corner_radius=12,
@@ -97,7 +108,7 @@ class AsistenciaView(ctk.CTkFrame):
             col_izq,
             text="PASE DE LISTA",
             font=fuente_etiqueta(8),
-            text_color="#1D6F23",
+            text_color=COLOR_PRIMARIO,
         ).grid(row=0, column=0, sticky="w")
 
         ctk.CTkLabel(
@@ -106,14 +117,14 @@ class AsistenciaView(ctk.CTkFrame):
             image=icono("clipboard-check", 19, VERDE),
             compound="left",
             font=fuente_titulo(17),
-            text_color="#1F2937",
+            text_color=COLOR_TITULO,
         ).grid(row=1, column=0, pady=(1, 4), sticky="w")
 
         ctk.CTkLabel(
             col_izq,
             text="Selecciona una convocatoria vigente o consulta días anteriores en el calendario.",
             font=fuente(10),
-            text_color="#6B7280",
+            text_color=COLOR_TEXTO_SUAVE,
             wraplength=360,
             justify="left",
         ).grid(row=2, column=0, pady=(0, 10), sticky="w")
@@ -155,9 +166,9 @@ class AsistenciaView(ctk.CTkFrame):
 
         tarjeta_fecha = ctk.CTkFrame(
             col_izq,
-            fg_color="#F2F8F3",
+            fg_color=COLOR_EDITAR_FONDO,
             border_width=1,
-            border_color="#CBE3CF",
+            border_color="#C9D1BC",
             corner_radius=12,
         )
         tarjeta_fecha.grid(row=7, column=0, sticky="ew")
@@ -166,19 +177,19 @@ class AsistenciaView(ctk.CTkFrame):
         self.lbl_fecha_activa = ctk.CTkLabel(
             tarjeta_fecha,
             text=f"  Fecha activa: {self.fecha_seleccionada.strftime('%Y-%m-%d')}",
-            image=icono("calendar", 14, "#1D6F23"),
+            image=icono("calendar", 14, COLOR_PRIMARIO),
             compound="left",
             font=fuente_titulo(11),
-            text_color="#1D6F23",
+            text_color=COLOR_PRIMARIO,
         )
         self.lbl_fecha_activa.grid(row=0, column=0, padx=12, pady=8, sticky="w")
 
     def _construir_tablero_calendario(self):
         col_der = ctk.CTkFrame(
             self.frame_tablero,
-            fg_color="#F8FAF9",
+            fg_color="#F7F8F2",
             border_width=1,
-            border_color="#E5ECE7",
+            border_color="#E3E7D9",
             corner_radius=14,
         )
         col_der.grid(row=0, column=1, padx=(8, 18), pady=14, sticky="ne")
@@ -192,9 +203,9 @@ class AsistenciaView(ctk.CTkFrame):
             text="‹",
             width=28,
             height=24,
-            fg_color="#E5ECE7",
-            hover_color="#D3E0D7",
-            text_color="#1F2937",
+            fg_color="#E1E5D7",
+            hover_color="#D8DDCC",
+            text_color=COLOR_TITULO,
             font=fuente_titulo(13),
             command=self._ir_mes_anterior,
         )
@@ -204,7 +215,7 @@ class AsistenciaView(ctk.CTkFrame):
             nav,
             text="",
             font=fuente_titulo(12),
-            text_color="#1F2937",
+            text_color=COLOR_TITULO,
         )
         self.lbl_mes_anio.grid(row=0, column=1, padx=8)
 
@@ -216,9 +227,9 @@ class AsistenciaView(ctk.CTkFrame):
             text="Hoy",
             width=44,
             height=24,
-            fg_color="#EAF4EC",
-            hover_color="#D5E9D9",
-            text_color="#1D6F23",
+            fg_color=COLOR_EDITAR_FONDO,
+            hover_color="#DCE2CF",
+            text_color=COLOR_PRIMARIO,
             font=fuente_etiqueta(9),
             command=self._ir_a_hoy,
         )
@@ -229,9 +240,9 @@ class AsistenciaView(ctk.CTkFrame):
             text="›",
             width=28,
             height=24,
-            fg_color="#E5ECE7",
-            hover_color="#D3E0D7",
-            text_color="#1F2937",
+            fg_color="#E1E5D7",
+            hover_color="#D8DDCC",
+            text_color=COLOR_TITULO,
             font=fuente_titulo(13),
             command=self._ir_mes_siguiente,
         )
@@ -246,7 +257,7 @@ class AsistenciaView(ctk.CTkFrame):
                 text=nombre_dia,
                 width=36,
                 font=fuente_etiqueta(8),
-                text_color="#6B7280",
+                text_color=COLOR_TEXTO_SUAVE,
             ).grid(row=0, column=idx, padx=2, pady=(0, 2))
 
         for fila in range(1, 7):
@@ -271,7 +282,7 @@ class AsistenciaView(ctk.CTkFrame):
             leyenda,
             text="● Reunión / Hoy (habilitado)     ● Sin reunión",
             font=fuente(9),
-            text_color="#6B7280",
+            text_color=COLOR_TEXTO_SUAVE,
         ).pack(side="left")
 
     def actualizar_sesiones_convocatorias(self, convocatorias):
@@ -361,10 +372,10 @@ class AsistenciaView(ctk.CTkFrame):
                     btn.configure(
                         text="",
                         state="disabled",
-                        fg_color="#F8FAF9",
-                        hover_color="#F8FAF9",
-                        text_color="#D1D5DB",
-                        text_color_disabled="#D1D5DB",
+                        fg_color="#F7F8F2",
+                        hover_color="#F7F8F2",
+                        text_color="#C7CBB8",
+                        text_color_disabled="#C7CBB8",
                         border_width=0,
                         command=None,
                     )
@@ -382,9 +393,9 @@ class AsistenciaView(ctk.CTkFrame):
                     btn.configure(
                         text=str(dia_num),
                         state="normal",
-                        fg_color="#1D6F23",
-                        hover_color="#15531A",
-                        text_color="#FFFFFF",
+                        fg_color=COLOR_PRIMARIO,
+                        hover_color=COLOR_PRIMARIO_HOVER,
+                        text_color=TEXTO_INVERSO,
                         border_width=0,
                         command=lambda f=fecha_celda: self._seleccionar_dia(f),
                     )
@@ -392,21 +403,21 @@ class AsistenciaView(ctk.CTkFrame):
                     btn.configure(
                         text=str(dia_num),
                         state="normal",
-                        fg_color="#E4F2E7",
-                        hover_color="#CCE7D1",
-                        text_color="#1B5E20",
+                        fg_color=COLOR_EDITAR_FONDO,
+                        hover_color="#DCE2CF",
+                        text_color=COLOR_PRIMARIO,
                         border_width=1,
-                        border_color="#A8D5B0",
+                        border_color="#C9D1BC",
                         command=lambda f=fecha_celda: self._seleccionar_dia(f),
                     )
                 else:
                     btn.configure(
                         text=str(dia_num),
                         state="disabled",
-                        fg_color="#EFF1F3",
-                        hover_color="#EFF1F3",
-                        text_color="#B0B7C0",
-                        text_color_disabled="#B0B7C0",
+                        fg_color="#EEF0E7",
+                        hover_color="#EEF0E7",
+                        text_color="#A9B29F",
+                        text_color_disabled="#A9B29F",
                         border_width=0,
                         command=None,
                     )
@@ -518,7 +529,7 @@ class AsistenciaView(ctk.CTkFrame):
                 self.frame_lista_profesores,
                 text=mensaje_vacio,
                 font=fuente(12),
-                text_color="#6B7280",
+                text_color=COLOR_TEXTO_SUAVE,
             ).pack(pady=32)
             return
 
@@ -535,7 +546,7 @@ class AsistenciaView(ctk.CTkFrame):
             texto_resumen += " (Sin registro previo)"
 
         header = ctk.CTkFrame(
-            self.frame_lista_profesores, fg_color="#EEF2F5", corner_radius=10
+            self.frame_lista_profesores, fg_color="#EEF0E7", corner_radius=10
         )
         header.pack(fill="x", padx=14, pady=(14, 6))
         header.grid_columnconfigure(0, weight=1)
@@ -544,13 +555,13 @@ class AsistenciaView(ctk.CTkFrame):
             header,
             text=texto_resumen,
             font=fuente_etiqueta(9),
-            text_color="#374151",
+            text_color=COLOR_TEXTO,
         ).grid(row=0, column=0, padx=16, pady=8, sticky="w")
         ctk.CTkLabel(
             header,
             text="ESTATUS DE ASISTENCIA",
             font=fuente_etiqueta(9),
-            text_color="#374151",
+            text_color=COLOR_TEXTO,
         ).grid(row=0, column=1, padx=16, pady=8, sticky="e")
 
         for idx, prof in enumerate(lista_profesores):
@@ -570,10 +581,10 @@ class AsistenciaView(ctk.CTkFrame):
             ctk.CTkLabel(
                 cont_izq,
                 text=f"  {prof['nombre']}",
-                image=icono("user-round", 15, "#2B7BB9"),
+                image=icono("user-round", 15, COLOR_SECUNDARIO),
                 compound="left",
                 font=fuente_titulo(12),
-                text_color="#1F2937",
+                text_color=COLOR_TITULO,
             ).pack(side="left")
 
             if prof.get("tiene_registro"):
@@ -581,8 +592,8 @@ class AsistenciaView(ctk.CTkFrame):
                     cont_izq,
                     text=" Guardado ",
                     font=fuente_etiqueta(8),
-                    text_color="#1D6F23",
-                    fg_color="#E6F4EA",
+                    text_color=COLOR_PRIMARIO,
+                    fg_color=COLOR_EDITAR_FONDO,
                     corner_radius=6,
                 ).pack(side="left", padx=(8, 0))
 
@@ -592,12 +603,12 @@ class AsistenciaView(ctk.CTkFrame):
             seg_button = ctk.CTkSegmentedButton(
                 cont_derecho,
                 values=["Presente", "Ausente", "Retardo", "Justificado"],
-                fg_color="#F8F9FA",
-                selected_color="#8FBF9A",
-                selected_hover_color="#7BB389",
-                unselected_color="#E3E5E8",
-                unselected_hover_color="#D6D9DD",
-                text_color="#1F2937",
+                fg_color="#E1E5D7",
+                selected_color="#C7CBB8",
+                selected_hover_color="#BAC0A9",
+                unselected_color="#E1E5D7",
+                unselected_hover_color="#D8DDCC",
+                text_color=COLOR_TITULO,
                 border_width=0,
                 corner_radius=10,
                 height=32,
@@ -613,17 +624,17 @@ class AsistenciaView(ctk.CTkFrame):
 
             frame_retardo = ctk.CTkFrame(
                 item,
-                fg_color="#F8FAFC",
+                fg_color="#F7F8F2",
                 corner_radius=10,
                 border_width=1,
-                border_color="#DCE6F1",
+                border_color="#E3E7D9",
             )
 
             ctk.CTkLabel(
                 frame_retardo,
                 text="MINUTOS:",
                 font=fuente_etiqueta(8),
-                text_color="#4B5563",
+                text_color=COLOR_TEXTO_SUAVE,
             ).pack(side="left", padx=(12, 6), pady=7)
 
             entry_minutos = ctk.CTkEntry(
@@ -631,8 +642,8 @@ class AsistenciaView(ctk.CTkFrame):
                 width=64,
                 height=30,
                 placeholder_text="0",
-                fg_color="white",
-                text_color="#111111",
+                fg_color="#FFFFFF",
+                text_color=COLOR_TEXTO,
                 font=fuente_dato(10),
             )
             entry_minutos.insert(
@@ -646,7 +657,7 @@ class AsistenciaView(ctk.CTkFrame):
                 frame_retardo,
                 text="MOTIVO:",
                 font=fuente_etiqueta(8),
-                text_color="#4B5563",
+                text_color=COLOR_TEXTO_SUAVE,
             ).pack(side="left", padx=(0, 6), pady=7)
 
             combo_motivo = Dropdown(

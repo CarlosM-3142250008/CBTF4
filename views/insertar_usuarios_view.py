@@ -11,9 +11,17 @@ from views.typography import (
     fuente_etiqueta,
     fuente_titulo,
 )
+from views.palette import TEXTO_INVERSO
 from views.ui_utils import (
+    COLOR_EDITAR_FONDO,
+    COLOR_INPUT_BG,
+    COLOR_INPUT_BORDER,
+    COLOR_PLACEHOLDER,
+    COLOR_PRIMARIO,
+    COLOR_PRIMARIO_HOVER,
     COLOR_TEXTO,
     COLOR_TEXTO_SUAVE,
+    COLOR_TITULO,
     crear_boton_editar,
     crear_boton_eliminar,
     crear_tarjeta_tinte,
@@ -22,9 +30,9 @@ from views.ui_utils import (
 
 
 COLOR_ROL = {
-    "Jefe de Academia": ("#F6EEE3", "#8A5A2E"),
-    "Coordinador de Academia": ("#EAF2F9", "#2B6C9E"),
-    "Docente": ("#EFF3F1", "#4B5563"),
+    "Jefe de Academia": ("#1E3A2E", "#F5F6EF"),
+    "Coordinador de Academia": ("#E3E7D9", "#3E5A3F"),
+    "Docente": ("#EFF1E8", "#5F705A"),
 }
 
 
@@ -35,11 +43,11 @@ class UsuariosView(ctk.CTkFrame):
         self.grid_columnconfigure((0, 1), weight=1)
         self.grid_rowconfigure(0, weight=1)
 
-        self.COLOR_LABEL = "#222222"
-        self.COLOR_ENTRY_BG = "#F0F4F1"
-        self.COLOR_ENTRY_BORDER = "#CCCCCC"
-        self.COLOR_TEXT_INSIDE = "#111111"
-        self.COLOR_PLACEHOLDER = "#777777"
+        self.COLOR_LABEL = COLOR_TEXTO
+        self.COLOR_ENTRY_BG = COLOR_INPUT_BG
+        self.COLOR_ENTRY_BORDER = COLOR_INPUT_BORDER
+        self.COLOR_TEXT_INSIDE = COLOR_TEXTO
+        self.COLOR_PLACEHOLDER = COLOR_PLACEHOLDER
 
         # Permisos de administrador (los controla el DashboardController / UsuariosController)
         self.puede_eliminar = False
@@ -69,17 +77,17 @@ class UsuariosView(ctk.CTkFrame):
             header_form,
             text="ALTA DE USUARIO",
             font=fuente_etiqueta(8),
-            text_color=paleta["acento"],
+            text_color=COLOR_PRIMARIO,
         )
         self.lbl_subtitulo_form.pack(anchor="w")
 
         self.lbl_titulo_form = ctk.CTkLabel(
             header_form,
             text="  Registrar Nuevo Usuario",
-            image=icono("user-plus", 19, VERDE),
+            image=icono("user-plus", 19, COLOR_PRIMARIO),
             compound="left",
             font=fuente_titulo(17),
-            text_color=VERDE,
+            text_color=COLOR_TITULO,
         )
         self.lbl_titulo_form.pack(anchor="w", pady=(1, 0))
 
@@ -104,7 +112,7 @@ class UsuariosView(ctk.CTkFrame):
                 campos,
                 text=texto,
                 font=fuente_etiqueta(9),
-                text_color="#4B5563",
+                text_color=COLOR_TEXTO_SUAVE,
             ).grid(row=fila, column=columna, sticky="w", padx=margen, pady=(10, 1))
 
         def margen(columna):
@@ -179,11 +187,11 @@ class UsuariosView(ctk.CTkFrame):
         self.btn_guardar = ctk.CTkButton(
             botones,
             text="  Crear usuario",
-            image=icono("plus", 16, "#FFFFFF"),
+            image=icono("plus", 16, TEXTO_INVERSO),
             compound="left",
-            fg_color=paleta["acento"],
-            hover_color="#865C30",
-            text_color="white",
+            fg_color=COLOR_PRIMARIO,
+            hover_color=COLOR_PRIMARIO_HOVER,
+            text_color=TEXTO_INVERSO,
             font=fuente_titulo(12),
             height=40,
         )
@@ -193,8 +201,8 @@ class UsuariosView(ctk.CTkFrame):
             botones,
             text="Cancelar",
             width=96,
-            fg_color="#EFF3F1",
-            hover_color="#E2E8E5",
+            fg_color="#EFF1E8",
+            hover_color="#E1E5D7",
             text_color=COLOR_TEXTO_SUAVE,
             font=fuente(11, "bold"),
             height=40,
@@ -251,7 +259,7 @@ class UsuariosView(ctk.CTkFrame):
         self.lbl_subtitulo_form.configure(text="EDICIÓN DE USUARIO")
         self.lbl_titulo_form.configure(
             text="  Editar Usuario",
-            image=icono("square-pen", 19, VERDE),
+            image=icono("square-pen", 19, COLOR_PRIMARIO),
         )
         self.lbl_desc_form.configure(
             text="Corrige datos o rol. Deja contraseña vacía para conservar la actual."
@@ -260,9 +268,9 @@ class UsuariosView(ctk.CTkFrame):
 
         self.btn_guardar.configure(
             text="  Guardar cambios",
-            image=icono("save", 16, "#FFFFFF"),
-            fg_color=VERDE,
-            hover_color="#15531A",
+            image=icono("save", 16, TEXTO_INVERSO),
+            fg_color=COLOR_PRIMARIO,
+            hover_color=COLOR_PRIMARIO_HOVER,
         )
         self.btn_cancelar_edicion.grid()
 
@@ -296,7 +304,7 @@ class UsuariosView(ctk.CTkFrame):
         self.lbl_subtitulo_form.configure(text="ALTA DE USUARIO")
         self.lbl_titulo_form.configure(
             text="  Registrar Nuevo Usuario",
-            image=icono("user-plus", 19, VERDE),
+            image=icono("user-plus", 19, COLOR_PRIMARIO),
         )
         self.lbl_desc_form.configure(
             text="Completa los datos para crear una cuenta."
@@ -305,9 +313,9 @@ class UsuariosView(ctk.CTkFrame):
 
         self.btn_guardar.configure(
             text="  Crear usuario",
-            image=icono("plus", 16, "#FFFFFF"),
-            fg_color=paleta["acento"],
-            hover_color="#865C30",
+            image=icono("plus", 16, TEXTO_INVERSO),
+            fg_color=COLOR_PRIMARIO,
+            hover_color=COLOR_PRIMARIO_HOVER,
         )
         self.btn_cancelar_edicion.grid_remove()
         self.limpiar_formulario()
@@ -385,7 +393,7 @@ class UsuariosView(ctk.CTkFrame):
             width=3,
             height=1,
             corner_radius=2,
-            fg_color=VERDE if es_cuenta_actual else "#BBD6C0",
+            fg_color=COLOR_PRIMARIO if es_cuenta_actual else "#C9D1BC",
         ).grid(row=0, column=0, rowspan=3, sticky="ns", padx=(10, 0), pady=10)
 
         inicial = (usuario.get("nombre") or "?").strip()[:1].upper() or "?"
@@ -395,8 +403,8 @@ class UsuariosView(ctk.CTkFrame):
             width=34,
             height=34,
             corner_radius=17,
-            fg_color="#EAF4EC",
-            text_color=VERDE,
+            fg_color=COLOR_EDITAR_FONDO,
+            text_color=COLOR_PRIMARIO,
             font=fuente_titulo(13),
         ).grid(row=0, column=1, rowspan=2, sticky="w", padx=(10, 8), pady=(10, 0))
 
@@ -407,12 +415,12 @@ class UsuariosView(ctk.CTkFrame):
             card,
             text=nombre_completo,
             font=fuente_titulo(13),
-            text_color="#1B4D26",
+            text_color=COLOR_TITULO,
             anchor="w",
         ).grid(row=0, column=2, columnspan=2, sticky="w", pady=(10, 0))
 
         rol = usuario.get("rol") or "Docente"
-        fondo_rol, texto_rol = COLOR_ROL.get(rol, ("#EFF3F1", "#4B5563"))
+        fondo_rol, texto_rol = COLOR_ROL.get(rol, ("#EFF1E8", COLOR_TEXTO_SUAVE))
 
         ctk.CTkLabel(
             card,
@@ -441,10 +449,10 @@ class UsuariosView(ctk.CTkFrame):
             ctk.CTkLabel(
                 footer,
                 text="  Tu cuenta (sesión activa)",
-                image=icono("circle-check", 13, VERDE),
+                image=icono("circle-check", 13, COLOR_PRIMARIO),
                 compound="left",
                 font=fuente_etiqueta(9),
-                text_color=VERDE,
+                text_color=COLOR_PRIMARIO,
             ).pack(side="left", padx=(6, 0))
 
         if self.puede_eliminar and self.on_eliminar_usuario and not es_cuenta_actual:

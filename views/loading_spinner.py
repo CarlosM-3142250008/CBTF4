@@ -10,6 +10,7 @@ import tkinter
 
 import customtkinter as ctk
 
+from views.palette import TEXTO_INVERSO, TEXTO_INVERSO_SUAVE
 from views.typography import fuente, fuente_etiqueta, fuente_titulo
 
 
@@ -19,9 +20,9 @@ class OverlayCarga(ctk.CTkFrame):
     def __init__(
         self,
         master,
-        color_fondo="#213629",
-        color_pista="#2E4A39",
-        color_arco="#C48A4C",
+        color_fondo="#1E3A2E",
+        color_pista="#2C4638",
+        color_arco="#C7CBB8",
         texto="Validando credenciales",
         subtitulo="Verificando tus datos de acceso",
         corner_radius=22,
@@ -90,7 +91,7 @@ class OverlayCarga(ctk.CTkFrame):
             self,
             text=texto,
             font=fuente_titulo(14),
-            text_color="#F7F5EF",
+            text_color=TEXTO_INVERSO,
         )
         self._lbl_texto.place(relx=0.5, rely=0.61, anchor="center")
 
@@ -98,7 +99,7 @@ class OverlayCarga(ctk.CTkFrame):
             self,
             text=subtitulo,
             font=fuente(10),
-            text_color="#A0B0A5",
+            text_color=TEXTO_INVERSO_SUAVE,
         )
         self._lbl_subtitulo.place(relx=0.5, rely=0.67, anchor="center")
 

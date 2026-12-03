@@ -12,11 +12,18 @@ from views.typography import (
     fuente_numero,
     fuente_titulo,
 )
+from views.palette import (
+    ACENTO_SUAVE,
+    TEXTO_INVERSO,
+)
 from views.ui_utils import (
     COLOR_BORDE,
     COLOR_NUEVO,
+    COLOR_PRIMARIO,
+    COLOR_SECUNDARIO,
     COLOR_TEXTO,
     COLOR_TEXTO_SUAVE,
+    COLOR_TITULO,
     crear_badge,
     crear_tarjeta_tinte,
     es_reciente,
@@ -80,7 +87,7 @@ class DashboardView(ctk.CTkToplevel):
         # ==========================================
         # CONTENEDOR PRINCIPAL DERECHO (MAIN CONTAINER)
         # ==========================================
-        self.main_container = ctk.CTkFrame(self, fg_color="#F4F6F8", corner_radius=0)
+        self.main_container = ctk.CTkFrame(self, fg_color="#F4F5EE", corner_radius=0)
         self.main_container.grid(row=0, column=1, sticky="nsew", padx=0, pady=0)
         self.main_container.grid_rowconfigure(1, weight=1)
         self.main_container.grid_columnconfigure(0, weight=1)
@@ -93,7 +100,7 @@ class DashboardView(ctk.CTkToplevel):
             self.header_frame, text="  Panel Principal - Gestión de Academias",
             image=icono("layout-dashboard", 19, VERDE),
             compound="left",
-            font=fuente_titulo(19), text_color="#1F2937"
+            font=fuente_titulo(19), text_color=COLOR_TITULO
         )
         self.lbl_titulo_header.pack(side="left", padx=25, pady=15)
 
@@ -101,7 +108,7 @@ class DashboardView(ctk.CTkToplevel):
             self.header_frame, text="Cargando usuario...",
             image=icono("user-round", 14, GRIS_OSCURO),
             compound="left",
-            font=fuente(11), text_color="#6B7280"
+            font=fuente(11), text_color=COLOR_TEXTO_SUAVE
         )
         self.lbl_info_usuario.pack(side="right", padx=25, pady=15)
 
@@ -195,7 +202,7 @@ class DashboardView(ctk.CTkToplevel):
             ctk.CTkLabel(
                 tarjeta, text="", width=38, height=38,
                 image=icono(icono_kpi, 19, color),
-                fg_color="#F4F7F5", corner_radius=12,
+                fg_color=ACENTO_SUAVE, corner_radius=12,
             ).grid(row=0, column=2, rowspan=2, padx=(0, 16), pady=14)
 
         return tarjeta, valor
@@ -203,13 +210,13 @@ class DashboardView(ctk.CTkToplevel):
     def crear_seccion_kpis(self):
         # Cada tarjeta conserva su color de categoría en el valor y en el riel.
         self.card1, self.lbl_kpi_sesion = self._crear_tarjeta_kpi(
-            0, "PRÓXIMA SESIÓN", "#1D6F23", 21
+            0, "PRÓXIMA SESIÓN", "#3E5A3F", 21
         )
         self.card2, self.lbl_kpi_avisos = self._crear_tarjeta_kpi(
-            1, "AVISOS / MATERIALES", "#A3723E", 21
+            1, "AVISOS / MATERIALES", "#6B7F67", 21
         )
         self.card3, self.lbl_kpi_asistencia = self._crear_tarjeta_kpi(
-            2, "PUNTUALIDAD GENERAL", "#2B7BB9", 23
+            2, "PUNTUALIDAD GENERAL", "#3D4337", 23
         )
 
     def crear_seccion_convocatorias(self):
@@ -220,13 +227,13 @@ class DashboardView(ctk.CTkToplevel):
         header.pack(fill="x", padx=18, pady=(14, 6))
         ctk.CTkLabel(
             header, text="AGENDA", font=fuente_etiqueta(8),
-            text_color="#1D6F23"
+            text_color=COLOR_PRIMARIO
         ).pack(anchor="w")
         ctk.CTkLabel(
             header, text="  Próximas Academias Convocadas",
-            image=icono("calendar-days", 18, "#1D6F23"),
+            image=icono("calendar-days", 18, COLOR_PRIMARIO),
             compound="left",
-            font=fuente_titulo(15), text_color="#1F2937"
+            font=fuente_titulo(15), text_color=COLOR_TITULO
         ).pack(anchor="w")
 
         self.container_lista_convocatorias = ctk.CTkFrame(self.frame_convocatorias, fg_color="transparent")
@@ -248,13 +255,13 @@ class DashboardView(ctk.CTkToplevel):
         header.pack(fill="x", padx=18, pady=(14, 6))
         ctk.CTkLabel(
             header, text="COMUNICADOS", font=fuente_etiqueta(8),
-            text_color="#A3723E"
+            text_color=COLOR_SECUNDARIO
         ).pack(anchor="w")
         ctk.CTkLabel(
             header, text="  Avisos Recientes",
-            image=icono("megaphone", 18, "#A3723E"),
+            image=icono("megaphone", 18, "#6B7F67"),
             compound="left",
-            font=fuente_titulo(15), text_color="#1F2937"
+            font=fuente_titulo(15), text_color=COLOR_TITULO
         ).pack(anchor="w")
 
         self.container_lista_avisos = ctk.CTkFrame(self.frame_avisos, fg_color="transparent")
@@ -342,18 +349,21 @@ class DashboardView(ctk.CTkToplevel):
                 image=icono("school", 14, paleta["acento"]),
                 compound="left",
                 font=fuente_titulo(13),
-                text_color="#1D6F23",
+                text_color=COLOR_PRIMARIO,
                 anchor="w",
                 justify="left",
                 wraplength=400
             ).grid(row=0, column=0, sticky="w")
 
-            color_tipo = "#A3723E" if conv['tipo'] == "Extraordinaria" else "#6B7280"
+            if conv['tipo'] == "Extraordinaria":
+                badge_tipo = dict(color=COLOR_SECUNDARIO, text_color=TEXTO_INVERSO)
+            else:
+                badge_tipo = dict(color="#E3E7D9", text_color=COLOR_PRIMARIO)
             crear_badge(
                 top_line,
                 conv['tipo'].upper(),
-                color=color_tipo,
-                ancho=110
+                ancho=110,
+                **badge_tipo
             ).grid(row=0, column=1, padx=(8, 0), sticky="e")
 
             if es_nuevo:
@@ -438,7 +448,7 @@ class DashboardView(ctk.CTkToplevel):
                 image=icono("megaphone", 14, paleta["acento"]),
                 compound="left",
                 font=fuente_titulo(13),
-                text_color="#1D6F23",
+                text_color=COLOR_PRIMARIO,
                 anchor="w",
                 justify="left",
                 wraplength=500

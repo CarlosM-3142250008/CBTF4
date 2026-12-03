@@ -8,12 +8,13 @@ separar los bloques por color de fondo, que se dibuja limpio.
 
 import customtkinter as ctk
 
+from views.palette import ARENA, FONDO, SUPERFICIE, SUPERFICIE_SUAVE, VERDE_SALVIA
 from views.typography import FAMILIA
 
 
-COLOR_FONDO_APP = "#F4F6F8"
-COLOR_SUPERFICIE = "#FFFFFF"
-COLOR_SUPERFICIE_SUAVE = "#F5F7F5"
+COLOR_FONDO_APP = FONDO
+COLOR_SUPERFICIE = SUPERFICIE
+COLOR_SUPERFICIE_SUAVE = SUPERFICIE_SUAVE
 
 
 def aplicar_tema():
@@ -60,5 +61,5 @@ def aplicar_tema():
 
     # Scrollbars discretas acordes a la paleta clara.
     if "CTkScrollbar" in tema:
-        tema["CTkScrollbar"]["button_color"] = "#C9D3CC"
-        tema["CTkScrollbar"]["button_hover_color"] = "#A9B7AD"
+        tema["CTkScrollbar"]["button_color"] = ARENA
+        tema["CTkScrollbar"]["button_hover_color"] = VERDE_SALVIA
