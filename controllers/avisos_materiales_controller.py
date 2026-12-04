@@ -27,6 +27,10 @@ class AvisosMaterialesController:
         self._carga_after_id = None
         self._datos_cargados = False
 
+        # Banderas de bloqueo para evitar múltiples ventanas simultáneas
+        self._eliminando_aviso = False
+        self._eliminando_material = False
+
         # La vista dibuja las acciones administrativas únicamente para el administrador.
         self.view.puede_eliminar = self.es_admin
         self.view.puede_editar = self.es_admin
@@ -364,10 +368,19 @@ class AvisosMaterialesController:
             )
             return
 
+        # BLOQUEO: Si ya se está procesando una eliminación, ignora clics extra
+        if self._eliminando_aviso:
+            return
+        
+        self._eliminando_aviso = True
+        
+        # El messagebox.askyesno por defecto es MODAL (bloquea la pantalla)
         if not messagebox.askyesno(
             "Eliminar aviso",
             "¿Deseas eliminar este aviso?\n\nEsta acción no se puede deshacer."
         ):
+            # Si el usuario dice "No", liberamos el bloqueo para la próxima vez
+            self._eliminando_aviso = False
             return
 
         if self.model.eliminar_aviso(id_aviso):
@@ -380,6 +393,9 @@ class AvisosMaterialesController:
                 "Error",
                 "No se pudo eliminar el aviso. Revisa la consola para ver el detalle."
             )
+        
+        # Liberamos el bloqueo al terminar todo el proceso
+        self._eliminando_aviso = False
 
     def eliminar_material(self, id_material):
         """Elimina un material. Solo disponible para el administrador."""
@@ -390,10 +406,19 @@ class AvisosMaterialesController:
             )
             return
 
+        # BLOQUEO: Si ya se está procesando una eliminación, ignora clics extra
+        if self._eliminando_material:
+            return
+        
+        self._eliminando_material = True
+
+        # El messagebox.askyesno por defecto es MODAL (bloquea la pantalla)
         if not messagebox.askyesno(
             "Eliminar material",
             "¿Deseas eliminar este material?\n\nEsta acción no se puede deshacer."
         ):
+            # Si el usuario dice "No", liberamos el bloqueo para la próxima vez
+            self._eliminando_material = False
             return
 
         # guarda los datos del material antes de borrarlo para tener el link
@@ -416,3 +441,6 @@ class AvisosMaterialesController:
                 "Error",
                 "No se pudo eliminar el material. Revisa la consola para ver el detalle."
             )
+        
+        # Liberamos el bloqueo al terminar todo el proceso
+        self._eliminando_material = False
