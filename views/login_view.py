@@ -5,6 +5,7 @@ from PIL import Image, ImageDraw, ImageOps
 
 from views.icons import icono
 from views.loading_spinner import OverlayCarga
+from views.ui_utils import aplicar_sombra_suave
 from views.typography import (
     fuente,
     fuente_display,
@@ -74,6 +75,15 @@ class LoginView(ctk.CTk):
         )
 
         self.card_frame.place(relx=0.535, rely=0.515, anchor="center")
+        aplicar_sombra_suave(
+            self.card_frame,
+            radio=26,
+            margen=18,
+            dy=7,
+            intensidad=0.50,
+            color="#000000",
+            fondo=self.COLOR_BG_RIGHT,
+        )
 
         self.construir_formulario()
 
@@ -242,6 +252,14 @@ class LoginView(ctk.CTk):
             cursor="hand2"
         )
         self.btn_login.pack(pady=(0, 6))
+        aplicar_sombra_suave(
+            self.btn_login,
+            radio=14,
+            margen=6,
+            dy=3,
+            intensidad=0.32,
+            color="#000000",
+        )
 
         self.lbl_error = ctk.CTkLabel(
             self.form_inner,

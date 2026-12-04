@@ -377,7 +377,7 @@ class Sidebar(ctk.CTkFrame):
             self,
             width=RIEL_ANCHO,
             height=RIEL_ALTO,
-            corner_radius=2,
+            corner_radius=3,
             fg_color=COLOR_RIEL,
         )
 
@@ -394,7 +394,7 @@ class Sidebar(ctk.CTkFrame):
                 anchor="w",
                 width=ANCHO - 2 * MARGEN_LATERAL,
                 height=ALTO_BASE,
-                corner_radius=12,
+                corner_radius=14,
                 border_width=0,
                 fg_color=COLOR_FONDO,
                 hover_color=COLOR_HOVER,
@@ -435,7 +435,7 @@ class Sidebar(ctk.CTkFrame):
             anchor="w",
             width=ANCHO - 2 * MARGEN_LATERAL,
             height=36,
-            corner_radius=12,
+            corner_radius=14,
             border_width=0,
             fg_color=COLOR_SALIR,
             hover_color=COLOR_SALIR_HOVER,

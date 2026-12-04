@@ -43,6 +43,7 @@ from views.ui_utils import (
     COLOR_SECUNDARIO_HOVER,
     COLOR_TEXTO,
     COLOR_TEXTO_SUAVE,
+    aplicar_sombra_suave,
     crear_badge,
     crear_boton_editar,
     crear_boton_eliminar,
@@ -101,6 +102,7 @@ class AvisosMaterialesView(ctk.CTkFrame):
         self._materiales_cargados = False
         self._filtro_avisos_after_id = None
         self._filtro_materiales_after_id = None
+        self._popup_calendario = None
 
         self._crear_panel_avisos()
         self._crear_panel_materiales()
@@ -109,8 +111,11 @@ class AvisosMaterialesView(ctk.CTkFrame):
     # CONSTRUCCIÓN DE LA COLUMNA DE AVISOS
     # ==================================================================
     def _crear_panel_avisos(self):
-        self.panel_avisos = ctk.CTkFrame(self, fg_color="white", corner_radius=18)
+        self.panel_avisos = ctk.CTkFrame(self, fg_color="white", corner_radius=20)
         self.panel_avisos.grid(row=0, column=0, padx=(0, 6), pady=0, sticky="nsew")
+        aplicar_sombra_suave(
+            self.panel_avisos, radio=20, margen=12, dy=4, intensidad=0.20
+        )
         self.panel_avisos.grid_columnconfigure(0, weight=1)
         self.panel_avisos.grid_rowconfigure(3, weight=1)
 
@@ -132,7 +137,7 @@ class AvisosMaterialesView(ctk.CTkFrame):
         self.lbl_contador_avisos = ctk.CTkLabel(
             encabezado, text="0",
             font=fuente_dato(10), text_color=COLOR_PRIMARIO,
-            fg_color=COLOR_EDITAR_FONDO, corner_radius=8, height=22, width=42
+            fg_color=COLOR_EDITAR_FONDO, corner_radius=10, height=22, width=42
         )
         self.lbl_contador_avisos.grid(row=1, column=1, sticky="w", padx=(8, 0))
 
@@ -144,6 +149,9 @@ class AvisosMaterialesView(ctk.CTkFrame):
             font=fuente_titulo(10), command=self._alternar_formulario_aviso
         )
         self.btn_nuevo_aviso.grid(row=0, column=2, rowspan=2, sticky="e")
+        aplicar_sombra_suave(
+            self.btn_nuevo_aviso, radio=12, margen=5, dy=2, intensidad=0.18
+        )
 
         ctk.CTkLabel(
             encabezado,
@@ -153,7 +161,7 @@ class AvisosMaterialesView(ctk.CTkFrame):
 
         # Formulario plegable de avisos
         self.frame_formulario_aviso = ctk.CTkFrame(
-            self.panel_avisos, fg_color="#F7F8F2", corner_radius=14,
+            self.panel_avisos, fg_color="#F7F8F2", corner_radius=16,
             border_width=0, border_color="#E3E7D9"
         )
         self.frame_formulario_aviso.grid(row=1, column=0, sticky="ew", padx=12, pady=(5, 8))
@@ -244,6 +252,9 @@ class AvisosMaterialesView(ctk.CTkFrame):
             font=fuente_titulo(10), height=32
         )
         self.btn_guardar_aviso.grid(row=8, column=0, padx=(12, 5), pady=(8, 10), sticky="ew")
+        aplicar_sombra_suave(
+            self.btn_guardar_aviso, radio=12, margen=5, dy=2, intensidad=0.18
+        )
 
         self.btn_cancelar_aviso = ctk.CTkButton(
             self.frame_formulario_aviso, text="Cancelar",
@@ -258,7 +269,7 @@ class AvisosMaterialesView(ctk.CTkFrame):
 
         # Búsqueda y filtros de avisos
         self.frame_filtros_avisos = ctk.CTkFrame(
-            self.panel_avisos, fg_color="#F7F8F2", corner_radius=14,
+            self.panel_avisos, fg_color="#F7F8F2", corner_radius=16,
             border_width=0, border_color="#E3E7D9"
         )
         self.frame_filtros_avisos.grid(row=2, column=0, sticky="ew", padx=12, pady=(0, 7))
@@ -354,8 +365,11 @@ class AvisosMaterialesView(ctk.CTkFrame):
     # CONSTRUCCIÓN DE LA COLUMNA DE MATERIALES
     # ==================================================================
     def _crear_panel_materiales(self):
-        self.panel_materiales = ctk.CTkFrame(self, fg_color="white", corner_radius=18)
+        self.panel_materiales = ctk.CTkFrame(self, fg_color="white", corner_radius=20)
         self.panel_materiales.grid(row=0, column=1, padx=(6, 0), pady=0, sticky="nsew")
+        aplicar_sombra_suave(
+            self.panel_materiales, radio=20, margen=12, dy=4, intensidad=0.20
+        )
         self.panel_materiales.grid_columnconfigure(0, weight=1)
         self.panel_materiales.grid_rowconfigure(3, weight=1)
 
@@ -377,7 +391,7 @@ class AvisosMaterialesView(ctk.CTkFrame):
         self.lbl_contador_materiales = ctk.CTkLabel(
             encabezado, text="0",
             font=fuente_dato(10), text_color=COLOR_SECUNDARIO,
-            fg_color="#EDEEE3", corner_radius=8, height=22, width=42
+            fg_color="#EDEEE3", corner_radius=10, height=22, width=42
         )
         self.lbl_contador_materiales.grid(row=1, column=1, sticky="w", padx=(8, 0))
 
@@ -389,6 +403,9 @@ class AvisosMaterialesView(ctk.CTkFrame):
             font=fuente_titulo(10), command=self._alternar_formulario_material
         )
         self.btn_nuevo_material.grid(row=0, column=2, rowspan=2, sticky="e")
+        aplicar_sombra_suave(
+            self.btn_nuevo_material, radio=12, margen=5, dy=2, intensidad=0.18
+        )
 
         ctk.CTkLabel(
             encabezado,
@@ -398,7 +415,7 @@ class AvisosMaterialesView(ctk.CTkFrame):
 
         # Formulario plegable de materiales
         self.frame_formulario_material = ctk.CTkFrame(
-            self.panel_materiales, fg_color="#F7F6F0", corner_radius=14,
+            self.panel_materiales, fg_color="#F7F6F0", corner_radius=16,
             border_width=0, border_color="#E6E3D6"
         )
         self.frame_formulario_material.grid(row=1, column=0, sticky="ew", padx=12, pady=(5, 8))
@@ -465,6 +482,9 @@ class AvisosMaterialesView(ctk.CTkFrame):
             font=fuente_titulo(10), height=32
         )
         self.btn_guardar_material.grid(row=8, column=0, padx=(12, 5), pady=(8, 5), sticky="ew")
+        aplicar_sombra_suave(
+            self.btn_guardar_material, radio=12, margen=5, dy=2, intensidad=0.18
+        )
 
         self.btn_cancelar_material = ctk.CTkButton(
             self.frame_formulario_material, text="Cancelar",
@@ -477,7 +497,7 @@ class AvisosMaterialesView(ctk.CTkFrame):
 
         # Carga múltiple de archivos (solo administrador)
         self.frame_archivos = ctk.CTkFrame(
-            self.frame_formulario_material, fg_color="#F7F8F2", corner_radius=12,
+            self.frame_formulario_material, fg_color="#F7F8F2", corner_radius=16,
             border_width=0, border_color=COLOR_BORDE
         )
         self.frame_archivos.grid(row=9, column=0, columnspan=2, padx=12, pady=(3, 10), sticky="ew")
@@ -544,7 +564,7 @@ class AvisosMaterialesView(ctk.CTkFrame):
 
         # Búsqueda y filtros de materiales
         self.frame_filtros_materiales = ctk.CTkFrame(
-            self.panel_materiales, fg_color="#F7F6F0", corner_radius=14,
+            self.panel_materiales, fg_color="#F7F6F0", corner_radius=16,
             border_width=0, border_color="#E6E3D6"
         )
         self.frame_filtros_materiales.grid(row=2, column=0, sticky="ew", padx=12, pady=(0, 7))
@@ -706,6 +726,15 @@ class AvisosMaterialesView(ctk.CTkFrame):
             self.limpiar_formulario_aviso()
             self._ocultar_formulario_aviso()
 
+    def enfocar_formulario_aviso(self):
+        """Muestra y enfoca el formulario de aviso sin recargar sus datos."""
+        if not self._form_aviso_visible:
+            self._mostrar_formulario_aviso()
+        try:
+            self.entry_aviso_titulo.focus_set()
+        except Exception:
+            pass
+
     def cargar_datos_edicion_aviso(self, aviso):
         """Muestra el formulario y precarga los datos de un aviso existente."""
         self._en_edicion_aviso = True
@@ -804,6 +833,15 @@ class AvisosMaterialesView(ctk.CTkFrame):
         else:
             self.limpiar_formulario_material()
             self._ocultar_formulario_material()
+
+    def enfocar_formulario_material(self):
+        """Muestra y enfoca el formulario de material sin recargar sus datos."""
+        if not self._form_material_visible:
+            self._mostrar_formulario_material()
+        try:
+            self.entry_mat_nombre.focus_set()
+        except Exception:
+            pass
 
     def cargar_datos_edicion_material(self, material):
         """Muestra el formulario y precarga los datos de un material existente."""
@@ -1066,6 +1104,17 @@ class AvisosMaterialesView(ctk.CTkFrame):
             messagebox.showinfo("Información", "El componente de calendario no está disponible.")
             return
 
+        # Una sola ventana de calendario por vista: si ya está abierta, se
+        # trae al frente en lugar de crear otra copia.
+        if self._popup_calendario is not None:
+            try:
+                if self._popup_calendario.winfo_exists():
+                    self._popup_calendario.lift()
+                    self._popup_calendario.focus_force()
+                    return
+            except Exception:
+                self._popup_calendario = None
+
         try:
             popup = ctk.CTkToplevel(self)
             popup.title("Seleccionar Fecha")
@@ -1089,18 +1138,30 @@ class AvisosMaterialesView(ctk.CTkFrame):
             cal = CustomCalendar(cal_frame)
             cal.pack(expand=True, fill="both")
 
+            def cerrar():
+                self._popup_calendario = None
+                try:
+                    popup.destroy()
+                except Exception:
+                    pass
+
             def confirmar_fecha():
-                al_confirmar(cal.get_date())
-                popup.destroy()
+                fecha = cal.get_date()
+                cerrar()
+                al_confirmar(fecha)
 
             ctk.CTkButton(
                 popup, text="Confirmar Fecha", fg_color=COLOR_PRIMARIO,
                 hover_color=COLOR_PRIMARIO_HOVER, command=confirmar_fecha
             ).pack(pady=10)
 
+            popup.protocol("WM_DELETE_WINDOW", cerrar)
+            self._popup_calendario = popup
+
             cal.select_date(fecha_inicial or datetime.now().date())
             popup.after(100, lambda: (popup.lift(), popup.focus_force()))
         except Exception as e:
+            self._popup_calendario = None
             print(f"Error abriendo calendario: {e}")
 
     def abrir_calendario_avisos_popup(self):

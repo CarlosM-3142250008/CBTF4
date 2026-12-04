@@ -21,6 +21,7 @@ from views.ui_utils import (
     COLOR_TEXTO,
     COLOR_TEXTO_SUAVE,
     COLOR_TITULO,
+    aplicar_sombra_suave,
     crear_tarjeta_tinte,
 )
 
@@ -100,9 +101,12 @@ class AsistenciaView(ctk.CTkFrame):
         self.scroll_principal.grid_columnconfigure(0, weight=1)
 
         self.frame_tablero = ctk.CTkFrame(
-            self.scroll_principal, fg_color="white", corner_radius=18
+            self.scroll_principal, fg_color="white", corner_radius=20
         )
         self.frame_tablero.grid(row=0, column=0, padx=4, pady=(2, 10), sticky="ew")
+        aplicar_sombra_suave(
+            self.frame_tablero, radio=20, margen=12, dy=4, intensidad=0.20
+        )
         self.frame_tablero.grid_columnconfigure(0, weight=3, minsize=310)
         self.frame_tablero.grid_columnconfigure(1, weight=2, minsize=285)
 
@@ -110,9 +114,12 @@ class AsistenciaView(ctk.CTkFrame):
         self._construir_tablero_calendario()
 
         self.frame_lista_profesores = ctk.CTkFrame(
-            self.scroll_principal, fg_color="white", corner_radius=18
+            self.scroll_principal, fg_color="white", corner_radius=20
         )
         self.frame_lista_profesores.grid(row=1, column=0, sticky="ew", padx=4, pady=(0, 10))
+        aplicar_sombra_suave(
+            self.frame_lista_profesores, radio=20, margen=12, dy=4, intensidad=0.20
+        )
         self.frame_lista_profesores.grid_columnconfigure(0, weight=1)
 
         barra_inferior = ctk.CTkFrame(self, fg_color="transparent")
@@ -131,6 +138,9 @@ class AsistenciaView(ctk.CTkFrame):
             corner_radius=12,
         )
         self.btn_guardar_asistencia.grid(row=0, column=0, sticky="ew")
+        aplicar_sombra_suave(
+            self.btn_guardar_asistencia, radio=14, margen=6, dy=2, intensidad=0.20
+        )
 
         self._renderizar_calendario(forzar=True)
 
@@ -204,7 +214,7 @@ class AsistenciaView(ctk.CTkFrame):
             fg_color=COLOR_EDITAR_FONDO,
             border_width=1,
             border_color="#C9D1BC",
-            corner_radius=12,
+            corner_radius=14,
         )
         tarjeta_fecha.grid(row=7, column=0, sticky="ew")
         tarjeta_fecha.grid_columnconfigure(0, weight=1)
@@ -225,7 +235,7 @@ class AsistenciaView(ctk.CTkFrame):
             fg_color="#F7F8F2",
             border_width=1,
             border_color="#E3E7D9",
-            corner_radius=14,
+            corner_radius=16,
         )
         col_der.grid(row=0, column=1, padx=(6, 16), pady=14, sticky="ne")
 

@@ -145,6 +145,15 @@ class AvisosMaterialesController:
             messagebox.showerror("Error", "No se pudieron obtener los datos del aviso.")
             return
 
+        # Doble clic en "Editar" no debe repetir la precarga ni abrir otra
+        # acción: si el aviso ya está en edición, solo se enfoca el formulario.
+        if (
+            self.aviso_en_edicion
+            and self.aviso_en_edicion.get('id_aviso') == aviso['id_aviso']
+        ):
+            self.view.enfocar_formulario_aviso()
+            return
+
         self.aviso_en_edicion = dict(aviso)
         self.view.cargar_datos_edicion_aviso(aviso)
 
@@ -211,6 +220,14 @@ class AvisosMaterialesController:
 
         if not isinstance(material, dict) or 'id_material' not in material:
             messagebox.showerror("Error", "No se pudieron obtener los datos del material.")
+            return
+
+        # Igual que en los avisos: una sola precarga por material en edición.
+        if (
+            self.material_en_edicion
+            and self.material_en_edicion.get('id_material') == material['id_material']
+        ):
+            self.view.enfocar_formulario_material()
             return
 
         self.material_en_edicion = dict(material)

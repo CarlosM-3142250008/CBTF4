@@ -38,6 +38,7 @@ from views.ui_utils import (
     COLOR_TEXTO,
     COLOR_TEXTO_SUAVE,
     COLOR_TITULO,
+    aplicar_sombra_suave,
     crear_badge,
     crear_boton_editar,
     crear_boton_eliminar,
@@ -88,8 +89,11 @@ class ConvocatoriasView(ctk.CTkFrame):
         self._filtro_after_id = None
         self._popup_calendario = None
 
-        self.frame_form = ctk.CTkFrame(self, fg_color="white", corner_radius=18)
+        self.frame_form = ctk.CTkFrame(self, fg_color="white", corner_radius=20)
         self.frame_form.grid(row=0, column=0, padx=(0, 8), pady=0, sticky="nsew")
+        aplicar_sombra_suave(
+            self.frame_form, radio=20, margen=12, dy=4, intensidad=0.20
+        )
 
         header_form = ctk.CTkFrame(self.frame_form, fg_color="transparent")
         header_form.pack(fill="x", padx=20, pady=(8, 4))
@@ -193,7 +197,7 @@ class ConvocatoriasView(ctk.CTkFrame):
             font=fuente_etiqueta(9), text_color=COLOR_TEXTO_SUAVE
         ).pack(anchor="w", padx=20, pady=(2, 0))
         self.txt_orden_dia = ctk.CTkTextbox(
-            self.frame_form, height=64, corner_radius=12,
+            self.frame_form, height=64, corner_radius=14,
             fg_color=self.COLOR_ENTRY_BG,
             border_color=self.COLOR_ENTRY_BORDER,
             border_width=0,
@@ -214,6 +218,9 @@ class ConvocatoriasView(ctk.CTkFrame):
             font=fuente_titulo(12), height=38
         )
         self.btn_guardar.grid(row=0, column=0, sticky="ew")
+        aplicar_sombra_suave(
+            self.btn_guardar, radio=14, margen=6, dy=2, intensidad=0.20
+        )
 
         self.btn_cancelar_edicion = ctk.CTkButton(
             acciones_form, text="Cancelar", width=92,
@@ -227,8 +234,11 @@ class ConvocatoriasView(ctk.CTkFrame):
         )
         self.btn_cancelar_edicion.grid_remove()
 
-        self.frame_lista = ctk.CTkFrame(self, fg_color="white", corner_radius=18)
+        self.frame_lista = ctk.CTkFrame(self, fg_color="white", corner_radius=20)
         self.frame_lista.grid(row=0, column=1, padx=(0, 0), pady=0, sticky="nsew")
+        aplicar_sombra_suave(
+            self.frame_lista, radio=20, margen=12, dy=4, intensidad=0.20
+        )
         self.frame_lista.grid_rowconfigure(3, weight=1)
         self.frame_lista.grid_columnconfigure(0, weight=1)
 
@@ -253,7 +263,7 @@ class ConvocatoriasView(ctk.CTkFrame):
         self.lbl_contador = ctk.CTkLabel(
             encabezado, text="",
             font=fuente_dato(10), text_color=COLOR_PRIMARIO,
-            fg_color=COLOR_EDITAR_FONDO, corner_radius=8, height=22
+            fg_color=COLOR_EDITAR_FONDO, corner_radius=10, height=22
         )
         self.lbl_contador.grid(row=1, column=1, sticky="e")
 
@@ -272,7 +282,7 @@ class ConvocatoriasView(ctk.CTkFrame):
             text_color=COLOR_TITULO,
             text_color_disabled="#A9B29F",
             border_width=0,
-            corner_radius=10,
+            corner_radius=12,
             height=30,
             font=fuente(10, "bold"),
             command=self._cambiar_seccion_lista,
@@ -281,7 +291,7 @@ class ConvocatoriasView(ctk.CTkFrame):
         self.seg_vista_lista.grid(row=0, column=0, sticky="ew")
 
         self.frame_filtros = ctk.CTkFrame(
-            self.frame_lista, fg_color="#F7F8F2", corner_radius=14,
+            self.frame_lista, fg_color="#F7F8F2", corner_radius=16,
             border_width=0, border_color="#E3E7D9"
         )
         self.frame_filtros.grid(row=2, column=0, sticky="ew", padx=15, pady=(0, 8))
@@ -628,6 +638,13 @@ class ConvocatoriasView(ctk.CTkFrame):
                         footer,
                         lambda cid=conv.get("id_convocatoria"): self.on_eliminar(cid),
                     ).pack(side="right")
+
+    def enfocar_formulario(self):
+        """Lleva el foco al formulario sin recargar sus datos."""
+        try:
+            self.entry_fecha.focus_set()
+        except Exception:
+            pass
 
     def cargar_datos_edicion(self, convocatoria):
         if not convocatoria:

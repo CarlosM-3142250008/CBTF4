@@ -59,6 +59,17 @@ class UsuariosController:
             return
         if not usuario:
             return
+
+        # Evita que un doble clic en "Editar" vuelva a precargar el mismo
+        # usuario: si ya está en edición, solo se enfoca el formulario.
+        id_usuario = usuario.get("id_usuario")
+        if (
+            self._usuario_editando
+            and self._usuario_editando.get("id_usuario") == id_usuario
+        ):
+            self.view.enfocar_formulario()
+            return
+
         self._usuario_editando = dict(usuario)
         self.view.cargar_datos_edicion(self._usuario_editando)
 

@@ -39,6 +39,8 @@ class DashboardController:
         self.controller_asistencia = None
         self.controller_usuarios = None
         self._panel_after_id = None
+        self._construccion_after_id = None
+        self._construccion_clave = None
         self._modulo_actual = "dashboard"
         self._datos_panel_cargados = False
 
@@ -169,8 +171,28 @@ class DashboardController:
         self.view.mostrar_avisos(avisos)
         self._datos_panel_cargados = True
 
+    def _programar_construccion(self, clave, callback):
+        """Programa la construcción de una vista tras pintar su esqueleto."""
+        self._cancelar_construccion()
+        self._construccion_clave = clave
+        self._construccion_after_id = self.view.after(20, callback)
+
+    def _cancelar_construccion(self, excepto=None):
+        if self._construccion_after_id is None:
+            return
+        if self._construccion_clave == excepto:
+            return
+        try:
+            self.view.after_cancel(self._construccion_after_id)
+        except Exception:
+            pass
+        self._construccion_after_id = None
+        self._construccion_clave = None
+
     def _cancelar_cargas_pendientes(self, excepto=None):
         """Cancela consultas de módulos que ya no están visibles."""
+        self._cancelar_construccion(excepto)
+
         for clave, controlador in (
             ("convocatorias", self.controller_convocatorias),
             ("materiales", self.controller_avisos_mat),
@@ -234,12 +256,36 @@ class DashboardController:
             return
 
         self._cancelar_cargas_pendientes(excepto="convocatorias")
-        self.view.marcar_nav("convocatorias")
-        self.view.actualizar_titulo_header("Gestión de Convocatorias", "calendar-days")
-        self._crear_modulo_convocatorias()
         self._modulo_actual = "convocatorias"
-        self.view.cambiar_vista_modulo(self.vista_convocatorias)
+        self.view.marcar_nav("convocatorias")
+        self.view.actualizar_titulo_header(
+            "Gestión de Convocatorias", "calendar-days"
+        )
 
+        if self.vista_convocatorias is None:
+            # El esqueleto aparece de inmediato; la vista real se construye
+            # en el siguiente ciclo para no dejar el área en blanco.
+            self.view.mostrar_esqueleto_seccion("convocatorias")
+            self._programar_construccion(
+                "convocatorias", self._construir_convocatorias_y_mostrar
+            )
+            return
+
+        self.view.cambiar_vista_modulo(self.vista_convocatorias)
+        self._cargar_convocatorias_si_hace_falta()
+
+    def _construir_convocatorias_y_mostrar(self):
+        self._construccion_after_id = None
+        self._construccion_clave = None
+        if self._modulo_actual != "convocatorias":
+            return
+        self._crear_modulo_convocatorias()
+        self.view.cambiar_vista_modulo(self.vista_convocatorias)
+        self._cargar_convocatorias_si_hace_falta()
+
+    def _cargar_convocatorias_si_hace_falta(self):
+        if self.controller_convocatorias is None:
+            return
         if not self.controller_convocatorias._datos_cargados:
             self.controller_convocatorias.cargar_convocatorias()
             self.vista_convocatorias.after_idle(
@@ -251,15 +297,39 @@ class DashboardController:
             return
 
         self._cancelar_cargas_pendientes(excepto="materiales")
-        self.view.marcar_nav("materiales")
-        self.view.actualizar_titulo_header("Avisos y Recursos Materiales", "folder-open")
-        self._crear_modulo_avisos_materiales()
         self._modulo_actual = "materiales"
-        self.view.cambiar_vista_modulo(self.vista_avisos_mat)
+        self.view.marcar_nav("materiales")
+        self.view.actualizar_titulo_header(
+            "Avisos y Recursos Materiales", "folder-open"
+        )
 
+        if self.vista_avisos_mat is None:
+            self.view.mostrar_esqueleto_seccion("materiales")
+            self._programar_construccion(
+                "materiales", self._construir_avisos_materiales_y_mostrar
+            )
+            return
+
+        self.view.cambiar_vista_modulo(self.vista_avisos_mat)
+        self._cargar_avisos_materiales_si_hace_falta()
+
+    def _construir_avisos_materiales_y_mostrar(self):
+        self._construccion_after_id = None
+        self._construccion_clave = None
+        if self._modulo_actual != "materiales":
+            return
+        self._crear_modulo_avisos_materiales()
+        self.view.cambiar_vista_modulo(self.vista_avisos_mat)
+        self._cargar_avisos_materiales_si_hace_falta()
+
+    def _cargar_avisos_materiales_si_hace_falta(self):
+        if self.controller_avisos_mat is None:
+            return
         if not self.controller_avisos_mat._datos_cargados:
             self.controller_avisos_mat.cargar_datos()
-            self.vista_avisos_mat.after_idle(self.vista_avisos_mat.ir_a_avisos)
+            self.vista_avisos_mat.after_idle(
+                self.vista_avisos_mat.ir_a_avisos
+            )
 
     def mostrar_asistencia(self):
         """Módulo exclusivo del Jefe de Academia (rol 1)."""
@@ -274,15 +344,34 @@ class DashboardController:
             return
 
         self._cancelar_cargas_pendientes(excepto="asistencia")
+        self._modulo_actual = "asistencia"
         self.view.marcar_nav("asistencia")
         self.view.actualizar_titulo_header(
             "Registro y Control de Asistencias", "clipboard-check"
         )
-        self._crear_modulo_asistencia()
-        self._modulo_actual = "asistencia"
-        self.view.cambiar_vista_modulo(self.vista_asistencia)
 
-        # El controlador ya programa la primera carga al construirse.
+        if self.vista_asistencia is None:
+            self.view.mostrar_esqueleto_seccion("asistencia")
+            self._programar_construccion(
+                "asistencia", self._construir_asistencia_y_mostrar
+            )
+            return
+
+        self.view.cambiar_vista_modulo(self.vista_asistencia)
+        self._cargar_asistencia_si_hace_falta()
+
+    def _construir_asistencia_y_mostrar(self):
+        self._construccion_after_id = None
+        self._construccion_clave = None
+        if self._modulo_actual != "asistencia":
+            return
+        self._crear_modulo_asistencia()
+        self.view.cambiar_vista_modulo(self.vista_asistencia)
+        self._cargar_asistencia_si_hace_falta()
+
+    def _cargar_asistencia_si_hace_falta(self):
+        if self.controller_asistencia is None:
+            return
         if (
             not self.controller_asistencia._datos_cargados
             and self.controller_asistencia._carga_after_id is None
@@ -299,14 +388,34 @@ class DashboardController:
             return
 
         self._cancelar_cargas_pendientes(excepto="usuarios")
+        self._modulo_actual = "usuarios"
         self.view.actualizar_titulo_header(
             "Administración de Usuarios del Sistema", "users-round"
         )
         self.view.marcar_nav("usuarios")
-        self._crear_modulo_usuarios()
-        self._modulo_actual = "usuarios"
-        self.view.cambiar_vista_modulo(self.vista_usuarios)
 
+        if self.vista_usuarios is None:
+            self.view.mostrar_esqueleto_seccion("usuarios")
+            self._programar_construccion(
+                "usuarios", self._construir_usuarios_y_mostrar
+            )
+            return
+
+        self.view.cambiar_vista_modulo(self.vista_usuarios)
+        self._cargar_usuarios_si_hace_falta()
+
+    def _construir_usuarios_y_mostrar(self):
+        self._construccion_after_id = None
+        self._construccion_clave = None
+        if self._modulo_actual != "usuarios":
+            return
+        self._crear_modulo_usuarios()
+        self.view.cambiar_vista_modulo(self.vista_usuarios)
+        self._cargar_usuarios_si_hace_falta()
+
+    def _cargar_usuarios_si_hace_falta(self):
+        if self.controller_usuarios is None:
+            return
         if not self.controller_usuarios._datos_cargados:
             self.controller_usuarios.cargar_usuarios()
 

@@ -40,13 +40,13 @@ def aplicar_tema():
     # Radios generosos, al estilo de las superficies de macOS/iOS. Los
     # controles pequeños (checkbox, radio, switch) conservan su forma.
     radios = {
-        "CTkFrame": 14,
-        "CTkButton": 12,
-        "CTkEntry": 10,
-        "CTkTextbox": 12,
-        "CTkOptionMenu": 10,
-        "CTkComboBox": 10,
-        "CTkSegmentedButton": 10,
+        "CTkFrame": 16,
+        "CTkButton": 14,
+        "CTkEntry": 12,
+        "CTkTextbox": 14,
+        "CTkOptionMenu": 12,
+        "CTkComboBox": 12,
+        "CTkSegmentedButton": 12,
     }
     for nombre, radio in radios.items():
         if nombre in tema:

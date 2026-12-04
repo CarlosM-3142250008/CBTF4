@@ -32,7 +32,7 @@ class Dropdown(ctk.CTkFrame):
         dropdown_fg_color="#FFFFFF",
         dropdown_text_color=TEXTO,
         dropdown_hover_color="#EEF1E8",
-        corner_radius=12,
+        corner_radius=14,
         selected_color=ACENTO_SUAVE,
         selected_text_color=VERDE,
         placeholder="Selecciona una opción",
@@ -203,7 +203,7 @@ class Dropdown(ctk.CTkFrame):
             width=self._logical(ancho),
             height=1,
             fg_color=self._dropdown_fg_color,
-            corner_radius=14,
+            corner_radius=16,
             border_width=1,
             border_color="#DDE2D3",
         )
@@ -233,7 +233,7 @@ class Dropdown(ctk.CTkFrame):
                 text=valor,
                 anchor="w",
                 height=34,
-                corner_radius=10,
+                corner_radius=12,
                 fg_color=self._selected_color if seleccionado else "transparent",
                 hover_color=self._dropdown_hover_color,
                 text_color=(

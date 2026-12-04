@@ -18,8 +18,6 @@ class AsistenciaController:
         self.view.on_cambiar_momento = self._al_cambiar_momento
         self.view.btn_guardar_asistencia.configure(command=self.guardar_asistencia)
 
-        self.cargar_profesores(sincronizar_fecha=True, forzar_fechas=True)
-
     @staticmethod
     def _es_dia_pasado(fecha_str):
         try:
@@ -54,6 +52,34 @@ class AsistenciaController:
         self._cargar_lista_docentes(filtros, sincronizar_fecha_sesion=False)
 
     def cargar_profesores(self, sincronizar_fecha=False, forzar_fechas=False):
+        """Pinta el esqueleto y difiere las consultas al siguiente ciclo."""
+        self._datos_cargados = False
+
+        if self._carga_after_id is not None:
+            try:
+                self.view.after_cancel(self._carga_after_id)
+            except Exception:
+                pass
+            self._carga_after_id = None
+
+        self.view.mostrar_cargando()
+        self._carga_after_id = self.view.after(
+            30,
+            lambda sync=sincronizar_fecha, ff=forzar_fechas: self._preparar_sesiones_y_cargar(
+                sync, ff
+            ),
+        )
+
+    def _preparar_sesiones_y_cargar(
+        self, sincronizar_fecha=False, forzar_fechas=False
+    ):
+        self._carga_after_id = None
+        try:
+            if not self.view.winfo_exists():
+                return
+        except Exception:
+            return
+
         convocatorias = self.model.obtener_convocatorias_vigentes()
         self.view.actualizar_sesiones_convocatorias(convocatorias)
 
@@ -69,21 +95,10 @@ class AsistenciaController:
             sincronizar_fecha or cambio_sesion
         ) and not self._fecha_elegida_manualmente
 
-        self._datos_cargados = False
-
-        if self._carga_after_id is not None:
-            try:
-                self.view.after_cancel(self._carga_after_id)
-            except Exception:
-                pass
-            self._carga_after_id = None
-
-        self.view.mostrar_cargando()
-        self._carga_after_id = self.view.after(
-            30,
-            lambda f=filtros, sync=debe_sincronizar, ff=forzar_fechas: self._cargar_profesores_ahora(
-                f, sync, ff
-            ),
+        self._cargar_profesores_ahora(
+            filtros,
+            sincronizar_fecha_sesion=debe_sincronizar,
+            forzar_fechas=forzar_fechas,
         )
 
     def _cargar_profesores_ahora(

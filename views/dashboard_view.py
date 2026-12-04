@@ -4,7 +4,7 @@ from PIL import Image
 
 from views.sidebar import Sidebar
 from views.icons import GRIS_OSCURO, VERDE, icono
-from views.skeleton import SkeletonLista
+from views.skeleton import SkeletonBloque, SkeletonLista, SkeletonSeccion
 from views.typography import (
     fuente,
     fuente_dato,
@@ -24,6 +24,7 @@ from views.ui_utils import (
     COLOR_TEXTO,
     COLOR_TEXTO_SUAVE,
     COLOR_TITULO,
+    aplicar_sombra_suave,
     crear_badge,
     crear_tarjeta_tinte,
     es_reciente,
@@ -95,6 +96,9 @@ class DashboardView(ctk.CTkToplevel):
         # Encabezado (Header) Superior
         self.header_frame = ctk.CTkFrame(self.main_container, fg_color="white", height=65, corner_radius=0)
         self.header_frame.grid(row=0, column=0, sticky="ew")
+        aplicar_sombra_suave(
+            self.header_frame, radio=0, margen=8, dy=3, intensidad=0.16
+        )
 
         self.lbl_titulo_header = ctk.CTkLabel(
             self.header_frame, text="  Panel Principal - Gestión de Academias",
@@ -116,6 +120,10 @@ class DashboardView(ctk.CTkToplevel):
         self.scroll_content = ctk.CTkScrollableFrame(self.main_container, fg_color="transparent")
         self.scroll_content.grid(row=1, column=0, sticky="nsew", padx=20, pady=15)
         self.scroll_content.grid_columnconfigure((0, 1, 2), weight=1)
+
+        # Esqueletos de valores y de secciones completas.
+        self._kpi_cargas = []
+        self._esqueletos_seccion = {}
 
         # Inicialización de las tarjetas e información en el Dashboard
         self.crear_seccion_kpis()
@@ -173,9 +181,12 @@ class DashboardView(ctk.CTkToplevel):
 
     def _crear_tarjeta_kpi(self, columna, etiqueta, color, tamano):
         """Tarjeta KPI con un riel de color que identifica su categoría."""
-        tarjeta = ctk.CTkFrame(self.scroll_content, fg_color="white", corner_radius=14)
+        tarjeta = ctk.CTkFrame(self.scroll_content, fg_color="white", corner_radius=18)
         tarjeta.grid(row=0, column=columna, padx=10, pady=10, sticky="ew")
         tarjeta.grid_columnconfigure(1, weight=1)
+        aplicar_sombra_suave(
+            tarjeta, radio=18, margen=10, dy=4, intensidad=0.20
+        )
 
         riel = ctk.CTkFrame(
             tarjeta, width=3, height=1, corner_radius=2, fg_color=color
@@ -188,10 +199,17 @@ class DashboardView(ctk.CTkToplevel):
         ).grid(row=0, column=1, sticky="w", padx=(10, 16), pady=(15, 0))
 
         valor = ctk.CTkLabel(
-            tarjeta, text="--", font=fuente_numero(tamano),
+            tarjeta, text="", font=fuente_numero(tamano),
             text_color=color, anchor="w"
         )
         valor.grid(row=1, column=1, sticky="w", padx=(10, 16), pady=(2, 14))
+
+        # Barra de carga sobre el valor: se retira cuando llegan los KPIs.
+        cargando = SkeletonBloque(tarjeta, ancho=92, alto=18, tono="verde")
+        cargando.grid(
+            row=1, column=1, sticky="w", padx=(10, 16), pady=(6, 14)
+        )
+        self._kpi_cargas.append((valor, cargando))
 
         icono_kpi = {
             0: "calendar-days",
@@ -220,8 +238,11 @@ class DashboardView(ctk.CTkToplevel):
         )
 
     def crear_seccion_convocatorias(self):
-        self.frame_convocatorias = ctk.CTkFrame(self.scroll_content, fg_color="white", corner_radius=14)
+        self.frame_convocatorias = ctk.CTkFrame(self.scroll_content, fg_color="white", corner_radius=20)
         self.frame_convocatorias.grid(row=1, column=0, columnspan=3, padx=10, pady=10, sticky="ew")
+        aplicar_sombra_suave(
+            self.frame_convocatorias, radio=20, margen=12, dy=4, intensidad=0.20
+        )
 
         header = ctk.CTkFrame(self.frame_convocatorias, fg_color="transparent")
         header.pack(fill="x", padx=18, pady=(14, 6))
@@ -248,8 +269,11 @@ class DashboardView(ctk.CTkToplevel):
         )
 
     def crear_seccion_avisos(self):
-        self.frame_avisos = ctk.CTkFrame(self.scroll_content, fg_color="white", corner_radius=14)
+        self.frame_avisos = ctk.CTkFrame(self.scroll_content, fg_color="white", corner_radius=20)
         self.frame_avisos.grid(row=2, column=0, columnspan=3, padx=10, pady=10, sticky="ew")
+        aplicar_sombra_suave(
+            self.frame_avisos, radio=20, margen=12, dy=4, intensidad=0.20
+        )
 
         header = ctk.CTkFrame(self.frame_avisos, fg_color="transparent")
         header.pack(fill="x", padx=18, pady=(14, 6))
@@ -282,6 +306,11 @@ class DashboardView(ctk.CTkToplevel):
 
     def mostrar_cargando_panel(self):
         """Reutiliza los esqueletos de las listas del panel principal."""
+        for etiqueta, skeleton in self._kpi_cargas:
+            etiqueta.configure(text="")
+            skeleton.grid()
+            skeleton.iniciar()
+
         for lista, skeleton in (
             (self.lista_convocatorias, self.skeleton_convocatorias),
             (self.lista_avisos, self.skeleton_avisos),
@@ -306,6 +335,10 @@ class DashboardView(ctk.CTkToplevel):
         for etiqueta, texto in valores:
             if etiqueta.cget("text") != texto:
                 etiqueta.configure(text=texto)
+
+        for _, skeleton in self._kpi_cargas:
+            skeleton.grid_remove()
+            skeleton.detener()
 
     def mostrar_convocatorias(self, lista):
         self.skeleton_convocatorias.pack_forget()
@@ -493,19 +526,51 @@ class DashboardView(ctk.CTkToplevel):
                 wraplength=680
             ).pack(anchor="w", padx=12, pady=(0, 8))
 
-    def cambiar_vista_modulo(self, vista_widget):
-        """Oculta completamente las vistas anteriores con grid_forget para evitar que se encimen."""
+    def _ocultar_contenido_modulo(self):
+        """Oculta cualquier vista o esqueleto de la fila de contenido."""
         for widget in self.main_container.grid_slaves():
-            if int(widget.grid_info()["row"]) == 1:
-                widget.grid_forget()
+            try:
+                if int(widget.grid_info()["row"]) == 1:
+                    widget.grid_forget()
+            except Exception:
+                continue
+
+        for esqueleto in self._esqueletos_seccion.values():
+            esqueleto.detener()
+
+        # Los esqueletos del panel no deben seguir animándose en segundo plano.
+        try:
+            self.skeleton_convocatorias.detener()
+            self.skeleton_avisos.detener()
+        except Exception:
+            pass
+
+    def mostrar_esqueleto_seccion(self, clave):
+        """Muestra de inmediato el esqueleto de un apartado completo."""
+        self._ocultar_contenido_modulo()
+        esqueleto = self._esqueletos_seccion.get(clave)
+        if esqueleto is None:
+            esqueleto = SkeletonSeccion(self.main_container, variante=clave)
+            self._esqueletos_seccion[clave] = esqueleto
+
+        esqueleto.grid(row=1, column=0, sticky="nsew", padx=20, pady=15)
+        esqueleto.iniciar()
+
+        # Pinta el esqueleto antes de que el controlador construya la vista.
+        try:
+            self.update_idletasks()
+        except Exception:
+            pass
+
+    def cambiar_vista_modulo(self, vista_widget):
+        """Oculta el contenido anterior y muestra el módulo solicitado."""
+        self._ocultar_contenido_modulo()
         vista_widget.grid(row=1, column=0, sticky="nsew", padx=20, pady=15)
 
     def mostrar_pantalla_dashboard(self):
         """Regresa al panel principal ocultando los submódulos."""
         self.actualizar_titulo_header("Panel Principal - Gestión de Academias")
-        for widget in self.main_container.grid_slaves():
-            if int(widget.grid_info()["row"]) == 1:
-                widget.grid_forget()
+        self._ocultar_contenido_modulo()
         self.scroll_content.grid(row=1, column=0, sticky="nsew", padx=20, pady=15)
 
     def _cerrar_aplicacion(self):

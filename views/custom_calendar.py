@@ -27,7 +27,7 @@ class CustomCalendar(ctk.CTkFrame):
         self.selected_date = datetime.now()
         
         # Contenedor principal del calendario
-        self.main_frame = ctk.CTkFrame(self, fg_color="#FFFFFF", corner_radius=14, border_width=0, border_color=BORDE)
+        self.main_frame = ctk.CTkFrame(self, fg_color="#FFFFFF", corner_radius=16, border_width=0, border_color=BORDE)
         self.main_frame.pack(fill="both", expand=True, padx=2, pady=2)
         
         self.render_calendar()
@@ -111,7 +111,7 @@ class CustomCalendar(ctk.CTkFrame):
                         text=str(day_num),
                         width=34,
                         height=32,
-                        corner_radius=8,
+                        corner_radius=10,
                         border_width=0,
                         fg_color=color_fondo,
                         hover_color=color_hover,
