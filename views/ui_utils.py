@@ -1,5 +1,6 @@
 """Utilidades visuales y de formato compartidas por las vistas."""
 
+import math
 import tkinter as tk
 import unicodedata
 from datetime import date, datetime, time, timedelta
@@ -239,37 +240,60 @@ def _resolver_fondo(widget):
     return FONDO, rgb
 
 
-def _imagen_sombra(ancho, alto, radio, margen, dx, dy, alpha, color_rgb, fondo_rgb):
+def _parametros_difusion(margen, dx, dy):
+    """Calcula el desenfoque y el relleno extra de la imagen de sombra.
+
+    El lienzo debe ser lo bastante grande para que el degradado termine
+    antes del borde; de lo contrario la sombra se recorta en seco.
+    """
+    desenfoque = max(2.0, margen * 0.6)
+    relleno = margen + int(math.ceil(desenfoque * 3)) + max(abs(dx), abs(dy))
+    return desenfoque, relleno
+
+
+def _imagen_sombra(
+    ancho,
+    alto,
+    radio,
+    relleno,
+    dx,
+    dy,
+    alpha,
+    color_rgb,
+    fondo_rgb,
+    desenfoque,
+):
     """Devuelve una imagen RGB con la sombra ya mezclada sobre el fondo."""
     clave = (
         ancho,
         alto,
         radio,
-        margen,
+        relleno,
         dx,
         dy,
         alpha,
         color_rgb,
         fondo_rgb,
+        desenfoque,
     )
     existente = _CACHE_SOMBRAS.get(clave)
     if existente is not None:
         return existente
 
-    ancho_total = max(1, ancho + margen * 2)
-    alto_total = max(1, alto + margen * 2)
+    ancho_total = max(1, ancho + relleno * 2)
+    alto_total = max(1, alto + relleno * 2)
     capa = Image.new("RGBA", (ancho_total, alto_total), (0, 0, 0, 0))
 
     radio = max(0, min(radio, min(ancho, alto) // 2))
-    izquierda = margen + dx
-    arriba = margen + dy
+    izquierda = relleno + dx
+    arriba = relleno + dy
     dibujo = ImageDraw.Draw(capa)
     dibujo.rounded_rectangle(
         (izquierda, arriba, izquierda + ancho, arriba + alto),
         radius=radio,
         fill=color_rgb + (alpha,),
     )
-    capa = capa.filter(ImageFilter.GaussianBlur(max(1.0, margen * 0.72)))
+    capa = capa.filter(ImageFilter.GaussianBlur(desenfoque))
 
     base = Image.new("RGBA", (ancho_total, alto_total), fondo_rgb + (255,))
     resultado = Image.alpha_composite(base, capa).convert("RGB")
@@ -375,17 +399,21 @@ def aplicar_sombra_suave(
         dx_px = round(dx * escala)
         dy_px = round(dy * escala)
         alpha = max(0, min(255, round(255 * intensidad)))
+        desenfoque_px, relleno_px = _parametros_difusion(
+            margen_px, dx_px, dy_px
+        )
 
         clave = (
             ancho,
             alto,
             radio_px,
-            margen_px,
+            relleno_px,
             dx_px,
             dy_px,
             alpha,
             color_rgb,
             fondo_rgb,
+            desenfoque_px,
         )
         if estado["clave"] != clave:
             estado["photo"] = ImageTk.PhotoImage(_imagen_sombra(*clave))
@@ -407,8 +435,8 @@ def aplicar_sombra_suave(
             etiqueta.configure(image=estado["photo"], bg=fondo_hex)
 
         etiqueta.place(
-            x=widget.winfo_x() - margen_px,
-            y=widget.winfo_y() - margen_px,
+            x=widget.winfo_x() - relleno_px,
+            y=widget.winfo_y() - relleno_px,
         )
         _colocar_debajo(widget, etiqueta)
 
@@ -448,6 +476,30 @@ def aplicar_sombra_suave(
 
     _programar()
     return widget
+
+
+def redondear_ventana(ventana):
+    """Aplica las esquinas redondeadas nativas de Windows 11 a una ventana.
+
+    En sistemas que no lo admiten la llamada falla sin efectos y la ventana
+    conserva su marco normal.
+    """
+    try:
+        import ctypes
+
+        ventana.update_idletasks()
+        hwnd = ctypes.windll.user32.GetParent(ventana.winfo_id())
+        if not hwnd:
+            return
+        preferencia = ctypes.c_int(2)  # DWMWCP_ROUND
+        ctypes.windll.dwmapi.DwmSetWindowAttribute(
+            hwnd,
+            33,  # DWMWA_WINDOW_CORNER_PREFERENCE
+            ctypes.byref(preferencia),
+            ctypes.sizeof(preferencia),
+        )
+    except Exception:
+        pass
 
 
 def crear_badge(parent, texto, color=COLOR_NUEVO, text_color=TEXTO_INVERSO, ancho=None):
@@ -507,21 +559,17 @@ def crear_boton_editar(parent, command):
 
 
 def crear_tarjeta_tinte(parent, tono="neutro", **kwargs):
-    """Tarjeta con fondo tenue, borde propio y sombra suave."""
+    """Tarjeta con fondo tenue y borde sutil, sin sombra anidada.
+
+    Las sombras se reservan para los paneles principales: al dibujarlas
+    dentro de listas apretadas quedaban recortadas por los contenedores.
+    """
     paleta = TONOS_TARJETA.get(tono, TONOS_TARJETA["neutro"])
     kwargs.setdefault("fg_color", paleta["fondo"])
     kwargs.setdefault("corner_radius", 16)
     kwargs.setdefault("border_width", 1)
     kwargs.setdefault("border_color", paleta["borde"])
-    tarjeta = ctk.CTkFrame(parent, **kwargs)
-    aplicar_sombra_suave(
-        tarjeta,
-        radio=kwargs.get("corner_radius", 16),
-        margen=9,
-        dy=3,
-        intensidad=0.20,
-    )
-    return tarjeta
+    return ctk.CTkFrame(parent, **kwargs)
 
 
 def paleta_tarjeta(tono="neutro"):

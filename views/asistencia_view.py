@@ -138,9 +138,6 @@ class AsistenciaView(ctk.CTkFrame):
             corner_radius=12,
         )
         self.btn_guardar_asistencia.grid(row=0, column=0, sticky="ew")
-        aplicar_sombra_suave(
-            self.btn_guardar_asistencia, radio=14, margen=6, dy=2, intensidad=0.20
-        )
 
         self._renderizar_calendario(forzar=True)
 
@@ -313,7 +310,7 @@ class AsistenciaView(ctk.CTkFrame):
                     text="",
                     width=34,
                     height=25,
-                    corner_radius=7,
+                    corner_radius=10,
                     font=fuente_dato(10),
                 )
                 btn.grid(row=fila, column=col, padx=2, pady=2)
@@ -633,7 +630,7 @@ class AsistenciaView(ctk.CTkFrame):
             fg_color=bg,
             border_width=1,
             border_color=borde,
-            corner_radius=9,
+            corner_radius=10,
         )
         badge.pack(side="left")
 
@@ -686,7 +683,7 @@ class AsistenciaView(ctk.CTkFrame):
             texto_resumen += " (Sin registro previo)"
 
         header = ctk.CTkFrame(
-            self.frame_lista_profesores, fg_color="#EEF0E7", corner_radius=10
+            self.frame_lista_profesores, fg_color="#EEF0E7", corner_radius=16
         )
         header.pack(fill="x", padx=14, pady=(14, 6))
         header.grid_columnconfigure(0, weight=1)
@@ -735,7 +732,7 @@ class AsistenciaView(ctk.CTkFrame):
                     font=fuente_etiqueta(8),
                     text_color=COLOR_PRIMARIO,
                     fg_color=COLOR_EDITAR_FONDO,
-                    corner_radius=6,
+                    corner_radius=9,
                 ).pack(side="left", padx=(8, 0))
 
             cont_derecho = ctk.CTkFrame(item, fg_color="transparent")
@@ -761,7 +758,7 @@ class AsistenciaView(ctk.CTkFrame):
                 unselected_hover_color="#D8DDCC",
                 text_color=COLOR_TITULO,
                 border_width=0,
-                corner_radius=10,
+                corner_radius=12,
                 height=32,
                 font=fuente(10),
                 command=lambda val, pid=prof_id: self._configurar_panel_detalle(
@@ -774,7 +771,7 @@ class AsistenciaView(ctk.CTkFrame):
             frame_detalle = ctk.CTkFrame(
                 item,
                 fg_color="#F7F8F2",
-                corner_radius=10,
+                corner_radius=12,
                 border_width=1,
                 border_color="#E3E7D9",
             )

@@ -19,6 +19,7 @@ from views.typography import (
     fuente_numero,
     fuente_titulo,
 )
+from views.ui_utils import redondear_ventana
 
 
 COLOR_PRIMARIO = VERDE_PRIMARIO
@@ -159,6 +160,7 @@ class TimePicker(ctk.CTkFrame):
         x = max(8, min(x, popup.winfo_screenwidth() - ancho - 8))
         y = max(8, min(y, popup.winfo_screenheight() - alto - 60))
         popup.geometry(f"{ancho}x{alto}+{x}+{y}")
+        popup.after(50, lambda: redondear_ventana(popup))
 
         contenedor = ctk.CTkFrame(popup, fg_color=COLOR_FONDO_POPUP, corner_radius=18)
         contenedor.pack(fill="both", expand=True, padx=10, pady=10)
@@ -244,7 +246,7 @@ class TimePicker(ctk.CTkFrame):
                     text=f"{valor:02d}",
                     width=100,
                     height=27,
-                    corner_radius=10,
+                    corner_radius=12,
                     fg_color="transparent",
                     hover_color=COLOR_CAJA,
                     text_color=COLOR_TEXTO,

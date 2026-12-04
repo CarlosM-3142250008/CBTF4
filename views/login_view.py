@@ -5,7 +5,7 @@ from PIL import Image, ImageDraw, ImageOps
 
 from views.icons import icono
 from views.loading_spinner import OverlayCarga
-from views.ui_utils import aplicar_sombra_suave
+from views.ui_utils import aplicar_sombra_suave, redondear_ventana
 from views.typography import (
     fuente,
     fuente_display,
@@ -87,6 +87,7 @@ class LoginView(ctk.CTk):
 
         self.construir_formulario()
 
+        self.after(60, lambda: redondear_ventana(self))
         self.after(80, self.animar_entrada_lateral)
         self.after(240, self.enfocar_entrada)
 
@@ -252,15 +253,6 @@ class LoginView(ctk.CTk):
             cursor="hand2"
         )
         self.btn_login.pack(pady=(0, 6))
-        aplicar_sombra_suave(
-            self.btn_login,
-            radio=14,
-            margen=6,
-            dy=3,
-            intensidad=0.32,
-            color="#000000",
-        )
-
         self.lbl_error = ctk.CTkLabel(
             self.form_inner,
             text="",
@@ -453,6 +445,7 @@ class LoginView(ctk.CTk):
         popup.geometry(
             f"{ancho}x{alto}+{max(0, x)}+{max(0, y)}"
         )
+        popup.after(50, lambda: redondear_ventana(popup))
 
         tarjeta = ctk.CTkFrame(
             popup,

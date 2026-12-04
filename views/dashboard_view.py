@@ -30,6 +30,7 @@ from views.ui_utils import (
     es_reciente,
     formatear_fecha_hora,
     paleta_tarjeta,
+    redondear_ventana,
 )
 
 
@@ -93,11 +94,12 @@ class DashboardView(ctk.CTkToplevel):
         self.main_container.grid_rowconfigure(1, weight=1)
         self.main_container.grid_columnconfigure(0, weight=1)
 
-        # Encabezado (Header) Superior
-        self.header_frame = ctk.CTkFrame(self.main_container, fg_color="white", height=65, corner_radius=0)
-        self.header_frame.grid(row=0, column=0, sticky="ew")
-        aplicar_sombra_suave(
-            self.header_frame, radio=0, margen=8, dy=3, intensidad=0.16
+        # Encabezado (Header) superior como tarjeta flotante.
+        self.header_frame = ctk.CTkFrame(
+            self.main_container, fg_color="white", height=62, corner_radius=18
+        )
+        self.header_frame.grid(
+            row=0, column=0, sticky="ew", padx=14, pady=(14, 0)
         )
 
         self.lbl_titulo_header = ctk.CTkLabel(
@@ -106,7 +108,7 @@ class DashboardView(ctk.CTkToplevel):
             compound="left",
             font=fuente_titulo(19), text_color=COLOR_TITULO
         )
-        self.lbl_titulo_header.pack(side="left", padx=25, pady=15)
+        self.lbl_titulo_header.pack(side="left", padx=22, pady=12)
 
         self.lbl_info_usuario = ctk.CTkLabel(
             self.header_frame, text="Cargando usuario...",
@@ -114,7 +116,7 @@ class DashboardView(ctk.CTkToplevel):
             compound="left",
             font=fuente(11), text_color=COLOR_TEXTO_SUAVE
         )
-        self.lbl_info_usuario.pack(side="right", padx=25, pady=15)
+        self.lbl_info_usuario.pack(side="right", padx=22, pady=12)
 
         # Área Principal Desplazable (Scrollable Content del Dashboard)
         self.scroll_content = ctk.CTkScrollableFrame(self.main_container, fg_color="transparent")
@@ -134,6 +136,8 @@ class DashboardView(ctk.CTkToplevel):
         # idénticas al volver al panel principal.
         self._convocatorias_mostradas = None
         self._avisos_mostrados = None
+
+        self.after(60, lambda: redondear_ventana(self))
 
     def _configurar_tamano_ventana(self):
         """Ajusta el tamaño al monitor actual y centra la ventana.
@@ -181,11 +185,11 @@ class DashboardView(ctk.CTkToplevel):
 
     def _crear_tarjeta_kpi(self, columna, etiqueta, color, tamano):
         """Tarjeta KPI con un riel de color que identifica su categoría."""
-        tarjeta = ctk.CTkFrame(self.scroll_content, fg_color="white", corner_radius=18)
+        tarjeta = ctk.CTkFrame(self.scroll_content, fg_color="white", corner_radius=20)
         tarjeta.grid(row=0, column=columna, padx=10, pady=10, sticky="ew")
         tarjeta.grid_columnconfigure(1, weight=1)
         aplicar_sombra_suave(
-            tarjeta, radio=18, margen=10, dy=4, intensidad=0.20
+            tarjeta, radio=20, margen=12, dy=4, intensidad=0.20
         )
 
         riel = ctk.CTkFrame(
@@ -220,7 +224,7 @@ class DashboardView(ctk.CTkToplevel):
             ctk.CTkLabel(
                 tarjeta, text="", width=38, height=38,
                 image=icono(icono_kpi, 19, color),
-                fg_color=ACENTO_SUAVE, corner_radius=12,
+                fg_color=ACENTO_SUAVE, corner_radius=14,
             ).grid(row=0, column=2, rowspan=2, padx=(0, 16), pady=14)
 
         return tarjeta, valor

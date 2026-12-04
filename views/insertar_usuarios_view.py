@@ -200,9 +200,6 @@ class UsuariosView(ctk.CTkFrame):
             height=40,
         )
         self.btn_guardar.grid(row=0, column=0, sticky="ew")
-        aplicar_sombra_suave(
-            self.btn_guardar, radio=14, margen=6, dy=2, intensidad=0.20
-        )
 
         self.btn_cancelar_edicion = ctk.CTkButton(
             botones,

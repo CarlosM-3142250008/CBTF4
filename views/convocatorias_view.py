@@ -50,6 +50,7 @@ from views.ui_utils import (
     coincide_busqueda,
     paleta_tarjeta,
     parse_fecha,
+    redondear_ventana,
 )
 from views.time_picker import TimePicker
 
@@ -218,9 +219,6 @@ class ConvocatoriasView(ctk.CTkFrame):
             font=fuente_titulo(12), height=38
         )
         self.btn_guardar.grid(row=0, column=0, sticky="ew")
-        aplicar_sombra_suave(
-            self.btn_guardar, radio=14, margen=6, dy=2, intensidad=0.20
-        )
 
         self.btn_cancelar_edicion = ctk.CTkButton(
             acciones_form, text="Cancelar", width=92,
@@ -758,8 +756,9 @@ class ConvocatoriasView(ctk.CTkFrame):
             x = raiz.winfo_rootx() + (raiz.winfo_width() - 320) // 2
             y = raiz.winfo_rooty() + (raiz.winfo_height() - 360) // 2
             popup.geometry(f"320x360+{max(8, x)}+{max(8, y)}")
+            popup.after(50, lambda: redondear_ventana(popup))
 
-            cal_frame = ctk.CTkFrame(popup, fg_color="white")
+            cal_frame = ctk.CTkFrame(popup, fg_color="white", corner_radius=16)
             cal_frame.pack(expand=True, fill="both", padx=10, pady=10)
 
             cal = CustomCalendar(cal_frame)
