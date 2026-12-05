@@ -4,6 +4,7 @@ from datetime import datetime
 
 import customtkinter as ctk
 
+from views.icono_app import aplicar_icono_ventana
 from views.icons import GRIS_OSCURO, icono
 from views.palette import (
     ACENTO_HOVER,
@@ -150,6 +151,7 @@ class TimePicker(ctk.CTkFrame):
             popup.attributes("-toolwindow", True)
         except Exception:
             pass
+        aplicar_icono_ventana(popup)
         popup.protocol("WM_DELETE_WINDOW", self._cerrar_popup)
         popup.bind("<Escape>", lambda _evento: self._cerrar_popup())
 

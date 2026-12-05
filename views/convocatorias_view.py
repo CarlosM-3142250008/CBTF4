@@ -20,6 +20,7 @@ except ImportError:
         HAS_CUSTOM_CALENDAR = False
 
 from views.dropdown import Dropdown
+from views.icono_app import aplicar_icono_ventana
 from views.icons import GRIS_OSCURO, icono
 from views.skeleton import SkeletonLista
 from views.palette import TEXTO_INVERSO
@@ -736,6 +737,7 @@ class ConvocatoriasView(ctk.CTkFrame):
             except Exception:
                 pass
             popup.transient(self.winfo_toplevel())
+            aplicar_icono_ventana(popup)
 
             raiz = self.winfo_toplevel()
             x = raiz.winfo_rootx() + (raiz.winfo_width() - 320) // 2

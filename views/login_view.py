@@ -3,6 +3,7 @@ import math
 import customtkinter as ctk
 from PIL import Image, ImageDraw, ImageOps
 
+from views.icono_app import aplicar_icono_ventana, configurar_icono_proceso
 from views.icons import icono
 from views.loading_spinner import OverlayCarga
 from views.typography import (
@@ -69,23 +70,8 @@ class LoginView(ctk.CTk):
         self.after(240, self.enfocar_entrada)
 
     def _configurar_icono_ventana(self):
-        ruta_ico = os.path.join(self.base_dir, "assets", "icono_ventana.ico")
-        ruta_png = os.path.join(self.base_dir, "assets", "icono_ventana.png")
-        try:
-            if os.path.exists(ruta_ico):
-                self.iconbitmap(ruta_ico)
-                return
-        except Exception:
-            pass
-
-        try:
-            if os.path.exists(ruta_png):
-                img_pil = Image.open(ruta_png).convert("RGBA")
-                from PIL import ImageTk
-                self._icono_tk = ImageTk.PhotoImage(img_pil)
-                self.wm_iconphoto(True, self._icono_tk)
-        except Exception:
-            pass
+        configurar_icono_proceso()
+        aplicar_icono_ventana(self, predeterminado=True)
 
     def center_window(self, width, height):
         screen_width = self.winfo_screenwidth()
@@ -425,6 +411,7 @@ class LoginView(ctk.CTk):
             popup.attributes("-toolwindow", True)
         except Exception:
             pass
+        aplicar_icono_ventana(popup)
 
         ancho, alto = 430, 244
         self.update_idletasks()

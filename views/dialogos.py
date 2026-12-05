@@ -8,6 +8,7 @@ ventana principal: el diálogo toma el foco, se coloca por encima y usa
 
 import customtkinter as ctk
 
+from views.icono_app import aplicar_icono_ventana
 from views.icons import icono
 from views.palette import (
     ACENTO_SUAVE,
@@ -48,6 +49,7 @@ def confirmar_eliminacion(
         dialogo.attributes("-toolwindow", True)
     except Exception:
         pass
+    aplicar_icono_ventana(dialogo)
 
     ancho, alto = 440, 250
     try:

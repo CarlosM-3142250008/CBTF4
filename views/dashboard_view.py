@@ -1,8 +1,7 @@
-import os
 import customtkinter as ctk
-from PIL import Image
 
 from views.sidebar import Sidebar
+from views.icono_app import aplicar_icono_ventana
 from views.icons import GRIS_OSCURO, VERDE, icono
 from views.skeleton import SkeletonLista
 from views.typography import (
@@ -48,21 +47,7 @@ class DashboardView(ctk.CTkToplevel):
         # Cerrar con la X sí termina la aplicación completa.
         self.protocol("WM_DELETE_WINDOW", self._cerrar_aplicacion)
 
-        self.base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-
-        # --- Configuración de Icono de Ventana ---
-        try:
-            ruta_icono = os.path.join(self.base_dir, "assets", "icono_ventana.png")
-            if os.path.exists(ruta_icono):
-                img_pil = Image.open(ruta_icono)
-                try:
-                    import ImageTk
-                    img_tk = ImageTk.PhotoImage(img_pil)
-                    self.iconphoto(img_tk)
-                except ImportError:
-                    self.iconphoto(img_pil)
-        except Exception:
-            pass
+        aplicar_icono_ventana(self)
 
         # Configuración de Rejilla (Barra Lateral vs Contenido Principal)
         self.grid_rowconfigure(0, weight=1)
