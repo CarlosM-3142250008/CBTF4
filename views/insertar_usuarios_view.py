@@ -1,5 +1,7 @@
 """Gestión de usuarios: alta, edición de cuentas y directorio del sistema."""
 
+import unicodedata
+
 import customtkinter as ctk
 
 from views.dropdown import Dropdown
@@ -62,6 +64,7 @@ class UsuariosView(ctk.CTkFrame):
         self._en_edicion = False
         self._usuarios = []
         self._datos_cargados = False
+        self._filtro_after_id = None
 
         self._crear_formulario()
         self._crear_directorio()
@@ -239,6 +242,73 @@ class UsuariosView(ctk.CTkFrame):
             text_color=COLOR_TEXTO_SUAVE,
         ).pack(anchor="w")
 
+        # Buscador del directorio: filtra en local sobre la lista ya cargada.
+        self.frame_busqueda = ctk.CTkFrame(
+            self.frame_lista,
+            fg_color="#F7F8F2",
+            corner_radius=14,
+        )
+        self.frame_busqueda.pack(fill="x", padx=15, pady=(0, 8))
+        self.frame_busqueda.grid_columnconfigure(0, weight=1)
+
+        self.entry_busqueda_usuarios = ctk.CTkEntry(
+            self.frame_busqueda,
+            placeholder_text="Buscar por nombre, usuario, rol o ID...",
+            fg_color="white",
+            border_color=COLOR_INPUT_BORDER,
+            text_color=COLOR_TEXTO,
+            placeholder_text_color=COLOR_PLACEHOLDER,
+            font=fuente(11),
+            height=32,
+        )
+        self.entry_busqueda_usuarios.grid(
+            row=0, column=0, columnspan=2, padx=9, pady=(8, 4), sticky="ew"
+        )
+        self.entry_busqueda_usuarios.bind(
+            "<KeyRelease>",
+            lambda _evento: self._programar_filtro_usuarios(),
+        )
+        self.entry_busqueda_usuarios.bind(
+            "<Return>",
+            lambda _evento: self._aplicar_filtro_usuarios(),
+        )
+        self.entry_busqueda_usuarios.bind(
+            "<Escape>",
+            lambda _evento: self.limpiar_busqueda_usuarios(),
+        )
+
+        pie_busqueda = ctk.CTkFrame(self.frame_busqueda, fg_color="transparent")
+        pie_busqueda.grid(
+            row=1, column=0, columnspan=2, sticky="ew", padx=9, pady=(1, 8)
+        )
+        pie_busqueda.grid_columnconfigure(0, weight=1)
+
+        self.lbl_resumen_busqueda = ctk.CTkLabel(
+            pie_busqueda,
+            text="",
+            font=fuente(10),
+            text_color=COLOR_TEXTO_SUAVE,
+            anchor="w",
+        )
+        self.lbl_resumen_busqueda.grid(row=0, column=0, sticky="w")
+
+        self.btn_limpiar_busqueda = ctk.CTkButton(
+            pie_busqueda,
+            text="  Limpiar",
+            width=80,
+            height=23,
+            image=icono("x", 10, COLOR_PRIMARIO),
+            compound="left",
+            fg_color="transparent",
+            hover_color=COLOR_EDITAR_FONDO,
+            border_width=0,
+            text_color=COLOR_PRIMARIO,
+            font=fuente(10, "bold"),
+            command=self.limpiar_busqueda_usuarios,
+        )
+        self.btn_limpiar_busqueda.grid(row=0, column=1, sticky="e")
+        self.btn_limpiar_busqueda.grid_remove()
+
         self.scroll_usuarios = ctk.CTkScrollableFrame(
             self.frame_lista, fg_color="transparent"
         )
@@ -359,6 +429,81 @@ class UsuariosView(ctk.CTkFrame):
         nombre_registro = (usuario.get("usuario") or "").strip().casefold()
         return bool(nombre_actual and nombre_registro == nombre_actual)
 
+    @staticmethod
+    def _normalizar_texto(texto):
+        """Pasa un texto a minúsculas y sin acentos para comparar búsquedas."""
+        base = unicodedata.normalize("NFKD", str(texto or ""))
+        return "".join(
+            caracter
+            for caracter in base
+            if not unicodedata.combining(caracter)
+        ).casefold()
+
+    def _programar_filtro_usuarios(self):
+        if not self._datos_cargados:
+            return
+        if self._filtro_after_id is not None:
+            try:
+                self.after_cancel(self._filtro_after_id)
+            except Exception:
+                pass
+        self._filtro_after_id = self.after(120, self._aplicar_filtro_usuarios)
+
+    def _aplicar_filtro_usuarios(self):
+        if self._filtro_after_id is not None:
+            try:
+                self.after_cancel(self._filtro_after_id)
+            except Exception:
+                pass
+            self._filtro_after_id = None
+        if not self._datos_cargados:
+            return
+        try:
+            if not self.winfo_exists():
+                return
+        except Exception:
+            return
+
+        consulta = self.entry_busqueda_usuarios.get().strip()
+        if not consulta:
+            filtrados = list(self._usuarios)
+        else:
+            terminos = self._normalizar_texto(consulta).replace("@", " ").split()
+            filtrados = []
+            for usuario in self._usuarios:
+                texto = " ".join(
+                    str(usuario.get(campo) or "")
+                    for campo in (
+                        "id_usuario",
+                        "nombre",
+                        "ape_pat",
+                        "ape_mat",
+                        "usuario",
+                        "rol",
+                    )
+                )
+                normalizado = self._normalizar_texto(texto)
+                if all(termino in normalizado for termino in terminos):
+                    filtrados.append(usuario)
+
+        self._renderizar_usuarios(filtrados, consulta)
+
+    def limpiar_busqueda_usuarios(self, enfocar=True):
+        if self._filtro_after_id is not None:
+            try:
+                self.after_cancel(self._filtro_after_id)
+            except Exception:
+                pass
+            self._filtro_after_id = None
+        self.entry_busqueda_usuarios.delete(0, "end")
+        if self._datos_cargados:
+            self._aplicar_filtro_usuarios()
+        if enfocar:
+            try:
+                self.entry_busqueda_usuarios.focus_set()
+            except Exception:
+                pass
+
     def mostrar_usuarios(self, lista):
         nueva = list(lista or [])
         if self._datos_cargados and nueva == self._usuarios:
@@ -366,11 +511,28 @@ class UsuariosView(ctk.CTkFrame):
 
         self._usuarios = nueva
         self._datos_cargados = True
+        self._aplicar_filtro_usuarios()
 
+    def _renderizar_usuarios(self, usuarios, consulta=""):
         for widget in self.scroll_usuarios.winfo_children():
             widget.destroy()
 
-        if not nueva:
+        total = len(self._usuarios)
+        if consulta:
+            self.lbl_resumen_busqueda.configure(
+                text=(
+                    f"{len(usuarios)} de {total} "
+                    f"{'usuario' if total == 1 else 'usuarios'}"
+                )
+            )
+            self.btn_limpiar_busqueda.grid()
+        else:
+            self.lbl_resumen_busqueda.configure(
+                text=f"{total} {'usuario' if total == 1 else 'usuarios'}"
+            )
+            self.btn_limpiar_busqueda.grid_remove()
+
+        if not self._usuarios:
             ctk.CTkLabel(
                 self.scroll_usuarios,
                 text="No hay usuarios registrados.",
@@ -379,7 +541,41 @@ class UsuariosView(ctk.CTkFrame):
             ).pack(pady=20)
             return
 
-        for usuario in nueva:
+        if not usuarios:
+            vacio = ctk.CTkFrame(self.scroll_usuarios, fg_color="transparent")
+            vacio.pack(fill="x", pady=(26, 10))
+            ctk.CTkLabel(
+                vacio,
+                text="  Sin coincidencias",
+                image=icono("search", 20, COLOR_TEXTO_SUAVE),
+                compound="left",
+                font=fuente_titulo(13),
+                text_color=COLOR_TEXTO,
+            ).pack()
+            ctk.CTkLabel(
+                vacio,
+                text=f'No se encontró ningún usuario para "{consulta}".',
+                font=fuente(10),
+                text_color=COLOR_TEXTO_SUAVE,
+                wraplength=360,
+                justify="center",
+            ).pack(pady=(6, 10))
+            ctk.CTkButton(
+                vacio,
+                text="  Limpiar búsqueda",
+                image=icono("x", 12, COLOR_PRIMARIO),
+                compound="left",
+                width=150,
+                height=32,
+                fg_color=COLOR_EDITAR_FONDO,
+                hover_color="#DCE2CF",
+                text_color=COLOR_PRIMARIO,
+                font=fuente(10, "bold"),
+                command=self.limpiar_busqueda_usuarios,
+            ).pack()
+            return
+
+        for usuario in usuarios:
             self._crear_tarjeta_usuario(usuario)
 
     def _crear_tarjeta_usuario(self, usuario):

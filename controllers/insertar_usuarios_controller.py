@@ -105,6 +105,7 @@ class UsuariosController:
         if exito:
             messagebox.showinfo("Éxito", f"¡Usuario '{datos['usuario']}' registrado correctamente!")
             self.view.limpiar_formulario()
+            self.view.limpiar_busqueda_usuarios(enfocar=False)
             self.cargar_usuarios()
         else:
             messagebox.showerror("Error", "No se pudo registrar el usuario en la base de datos.")
@@ -150,6 +151,7 @@ class UsuariosController:
             )
             self._usuario_editando = None
             self.view.salir_modo_edicion()
+            self.view.limpiar_busqueda_usuarios(enfocar=False)
             self.cargar_usuarios()
         else:
             messagebox.showerror(
