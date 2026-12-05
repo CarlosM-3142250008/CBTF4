@@ -22,7 +22,6 @@ from views.ui_utils import (
     COLOR_TEXTO,
     COLOR_TEXTO_SUAVE,
     COLOR_TITULO,
-    aplicar_sombra_suave,
     crear_boton_editar,
     crear_boton_eliminar,
     crear_tarjeta_tinte,
@@ -69,11 +68,8 @@ class UsuariosView(ctk.CTkFrame):
 
     def _crear_formulario(self):
         paleta = paleta_tarjeta("bronce")
-        self.frame_form = ctk.CTkFrame(self, fg_color="white", corner_radius=20)
+        self.frame_form = ctk.CTkFrame(self, fg_color="white", corner_radius=18)
         self.frame_form.grid(row=0, column=0, padx=(0, 8), pady=0, sticky="new")
-        aplicar_sombra_suave(
-            self.frame_form, radio=20, margen=12, dy=4, intensidad=0.20
-        )
 
         header_form = ctk.CTkFrame(self.frame_form, fg_color="transparent")
         header_form.pack(fill="x", padx=20, pady=(16, 8))
@@ -217,11 +213,8 @@ class UsuariosView(ctk.CTkFrame):
 
     def _crear_directorio(self):
         paleta = paleta_tarjeta("verde")
-        self.frame_lista = ctk.CTkFrame(self, fg_color="white", corner_radius=20)
+        self.frame_lista = ctk.CTkFrame(self, fg_color="white", corner_radius=18)
         self.frame_lista.grid(row=0, column=1, padx=(8, 0), pady=0, sticky="nsew")
-        aplicar_sombra_suave(
-            self.frame_lista, radio=20, margen=12, dy=4, intensidad=0.20
-        )
 
         header_lista = ctk.CTkFrame(self.frame_lista, fg_color="transparent")
         header_lista.pack(fill="x", padx=20, pady=(16, 8))
@@ -256,13 +249,6 @@ class UsuariosView(ctk.CTkFrame):
             self.on_cancelar_edicion()
         else:
             self.salir_modo_edicion()
-
-    def enfocar_formulario(self):
-        """Lleva el foco al formulario sin recargar sus datos."""
-        try:
-            self.entry_nombre.focus_set()
-        except Exception:
-            pass
 
     def cargar_datos_edicion(self, usuario):
         """Precarga el formulario con los datos de un usuario para corregirlo."""
@@ -455,7 +441,7 @@ class UsuariosView(ctk.CTkFrame):
             font=fuente_etiqueta(9),
             text_color=texto_rol,
             fg_color=fondo_rol,
-            corner_radius=8,
+            corner_radius=6,
             height=20,
         ).pack(side="left")
 

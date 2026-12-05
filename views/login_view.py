@@ -5,7 +5,6 @@ from PIL import Image, ImageDraw, ImageOps
 
 from views.icons import icono
 from views.loading_spinner import OverlayCarga
-from views.ui_utils import aplicar_sombra_suave, redondear_ventana
 from views.typography import (
     fuente,
     fuente_display,
@@ -18,26 +17,14 @@ class LoginView(ctk.CTk):
     def __init__(self):
         super().__init__()
 
-        self.title("CBTF No. 4 - Sistema de Acceso")
+        self.title("Alas")
         self.geometry("960x560")
         self.resizable(False, False)
 
         self.center_window(960, 560)
 
         self.base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-
-        try:
-            ruta_icono = os.path.join(self.base_dir, "assets", "icono_ventana.png")
-            if os.path.exists(ruta_icono):
-                img_pil = Image.open(ruta_icono)
-                try:
-                    import ImageTk
-                    img_tk = ImageTk.PhotoImage(img_pil)
-                    self.iconphoto(img_tk)
-                except ImportError:
-                    self.iconphoto(img_pil)
-        except Exception:
-            pass
+        self._configurar_icono_ventana()
 
         self.COLOR_BG_RIGHT = "#0F1F17"
         self.COLOR_CARD_BG = "#1E3A2E"
@@ -75,21 +62,30 @@ class LoginView(ctk.CTk):
         )
 
         self.card_frame.place(relx=0.535, rely=0.515, anchor="center")
-        aplicar_sombra_suave(
-            self.card_frame,
-            radio=26,
-            margen=18,
-            dy=7,
-            intensidad=0.50,
-            color="#000000",
-            fondo=self.COLOR_BG_RIGHT,
-        )
 
         self.construir_formulario()
 
-        self.after(60, lambda: redondear_ventana(self))
         self.after(80, self.animar_entrada_lateral)
         self.after(240, self.enfocar_entrada)
+
+    def _configurar_icono_ventana(self):
+        ruta_ico = os.path.join(self.base_dir, "assets", "icono_ventana.ico")
+        ruta_png = os.path.join(self.base_dir, "assets", "icono_ventana.png")
+        try:
+            if os.path.exists(ruta_ico):
+                self.iconbitmap(ruta_ico)
+                return
+        except Exception:
+            pass
+
+        try:
+            if os.path.exists(ruta_png):
+                img_pil = Image.open(ruta_png).convert("RGBA")
+                from PIL import ImageTk
+                self._icono_tk = ImageTk.PhotoImage(img_pil)
+                self.wm_iconphoto(True, self._icono_tk)
+        except Exception:
+            pass
 
     def center_window(self, width, height):
         screen_width = self.winfo_screenwidth()
@@ -131,7 +127,7 @@ class LoginView(ctk.CTk):
         except Exception:
             lbl_fallback = ctk.CTkLabel(
                 self.frame_left,
-                text="CBTF No. 4\nTerritorio Verde",
+                text="Alas",
                 font=fuente_display(22, "bold"),
                 text_color=self.COLOR_TEXT_MUTED
             )
@@ -145,7 +141,7 @@ class LoginView(ctk.CTk):
 
         ctk.CTkLabel(
             self.form_inner,
-            text="SISTEMA ACADÉMICO",
+            text="ALAS",
             font=fuente_etiqueta(8),
             text_color=self.COLOR_ACCENT,
         ).pack(pady=(0, 4))
@@ -253,6 +249,7 @@ class LoginView(ctk.CTk):
             cursor="hand2"
         )
         self.btn_login.pack(pady=(0, 6))
+
         self.lbl_error = ctk.CTkLabel(
             self.form_inner,
             text="",
@@ -302,7 +299,6 @@ class LoginView(ctk.CTk):
         self.btn_ver_password.configure(image=self._ojo_normal)
 
     def _preparar_logo_circular(self, ruta_logo, tamano=106, grosor_borde=3):
-        """Rellena de blanco el círculo interior para que resalte el texto y añade un aro blanco exterior."""
         factor = 4
         size_px = tamano * factor
         borde_px = max(1, grosor_borde * factor)
@@ -318,7 +314,6 @@ class LoginView(ctk.CTk):
         radio_aro_ext = (size_px / 2) - margen_aro
         radio_relleno = radio_aro_ext - borde_px - separacion_aro
 
-        # Círculo blanco sólido interior para dar contraste a las letras
         dibujo.ellipse(
             (
                 centro - radio_relleno,
@@ -329,7 +324,6 @@ class LoginView(ctk.CTk):
             fill=(255, 255, 255, 255),
         )
 
-        # Aro blanco exterior
         dibujo.ellipse(
             (
                 centro - radio_aro_ext,
@@ -377,7 +371,7 @@ class LoginView(ctk.CTk):
         except Exception:
             lbl_logo = ctk.CTkLabel(
                 self.form_inner,
-                text="  CBTF No. 4",
+                text="  Alas",
                 image=icono("trees", 22, self.COLOR_ACCENT),
                 compound="left",
                 font=fuente_display(19, "bold"),
@@ -422,7 +416,7 @@ class LoginView(ctk.CTk):
             return "break"
 
         popup = ctk.CTkToplevel(self)
-        popup.title("Recuperar contraseña")
+        popup.title("Alas")
         popup.resizable(False, False)
         popup.configure(fg_color=self.COLOR_BG_RIGHT)
         popup.transient(self)
@@ -445,7 +439,6 @@ class LoginView(ctk.CTk):
         popup.geometry(
             f"{ancho}x{alto}+{max(0, x)}+{max(0, y)}"
         )
-        popup.after(50, lambda: redondear_ventana(popup))
 
         tarjeta = ctk.CTkFrame(
             popup,

@@ -1,5 +1,8 @@
 import calendar
+import os
+import webbrowser
 from datetime import date, datetime
+from tkinter import messagebox
 import customtkinter as ctk
 
 from views.dropdown import Dropdown
@@ -18,10 +21,10 @@ from views.ui_utils import (
     COLOR_PRIMARIO,
     COLOR_PRIMARIO_HOVER,
     COLOR_SECUNDARIO,
+    COLOR_SECUNDARIO_HOVER,
     COLOR_TEXTO,
     COLOR_TEXTO_SUAVE,
     COLOR_TITULO,
-    aplicar_sombra_suave,
     crear_tarjeta_tinte,
 )
 
@@ -86,6 +89,8 @@ class AsistenciaView(ctk.CTkFrame):
         self._mapa_sesiones = {}
         self._fechas_sesiones = {}
         self._solo_lectura = False
+        self._ultimo_reporte_enlace = None
+        self._reporte_ya_subido = False
 
         self.on_seleccionar_fecha = None
         self.on_cambiar_sesion = None
@@ -101,12 +106,9 @@ class AsistenciaView(ctk.CTkFrame):
         self.scroll_principal.grid_columnconfigure(0, weight=1)
 
         self.frame_tablero = ctk.CTkFrame(
-            self.scroll_principal, fg_color="white", corner_radius=20
+            self.scroll_principal, fg_color="white", corner_radius=18
         )
         self.frame_tablero.grid(row=0, column=0, padx=4, pady=(2, 10), sticky="ew")
-        aplicar_sombra_suave(
-            self.frame_tablero, radio=20, margen=12, dy=4, intensidad=0.20
-        )
         self.frame_tablero.grid_columnconfigure(0, weight=3, minsize=310)
         self.frame_tablero.grid_columnconfigure(1, weight=2, minsize=285)
 
@@ -114,17 +116,16 @@ class AsistenciaView(ctk.CTkFrame):
         self._construir_tablero_calendario()
 
         self.frame_lista_profesores = ctk.CTkFrame(
-            self.scroll_principal, fg_color="white", corner_radius=20
+            self.scroll_principal, fg_color="white", corner_radius=18
         )
         self.frame_lista_profesores.grid(row=1, column=0, sticky="ew", padx=4, pady=(0, 10))
-        aplicar_sombra_suave(
-            self.frame_lista_profesores, radio=20, margen=12, dy=4, intensidad=0.20
-        )
         self.frame_lista_profesores.grid_columnconfigure(0, weight=1)
 
         barra_inferior = ctk.CTkFrame(self, fg_color="transparent")
         barra_inferior.grid(row=1, column=0, padx=16, pady=(2, 10), sticky="ew")
         barra_inferior.grid_columnconfigure(0, weight=1)
+        barra_inferior.grid_columnconfigure(1, weight=0)
+        barra_inferior.grid_columnconfigure(2, weight=0)
 
         self.btn_guardar_asistencia = ctk.CTkButton(
             barra_inferior,
@@ -137,9 +138,107 @@ class AsistenciaView(ctk.CTkFrame):
             height=42,
             corner_radius=12,
         )
-        self.btn_guardar_asistencia.grid(row=0, column=0, sticky="ew")
+        self.btn_guardar_asistencia.grid(row=0, column=0, padx=(0, 8), sticky="ew")
+
+        self.btn_generar_reporte = ctk.CTkButton(
+            barra_inferior,
+            text="  Subir reporte a Drive",
+            image=icono("upload", 16, TEXTO_INVERSO),
+            compound="left",
+            fg_color=COLOR_SECUNDARIO,
+            hover_color=COLOR_SECUNDARIO_HOVER,
+            text_color=TEXTO_INVERSO,
+            text_color_disabled=TEXTO_INVERSO,
+            font=fuente_titulo(12),
+            height=42,
+            width=205,
+            corner_radius=12,
+        )
+        self.btn_generar_reporte.grid(row=0, column=1, padx=(0, 8), sticky="e")
+
+        self.btn_abrir_reporte = ctk.CTkButton(
+            barra_inferior,
+            text="  Abrir en Drive",
+            image=icono("external-link", 15, COLOR_PRIMARIO),
+            compound="left",
+            fg_color=COLOR_EDITAR_FONDO,
+            hover_color="#DCE2CF",
+            text_color=COLOR_PRIMARIO,
+            text_color_disabled=COLOR_PRIMARIO,
+            border_width=1,
+            border_color="#C9D1BC",
+            font=fuente_titulo(11),
+            height=42,
+            width=150,
+            corner_radius=12,
+            command=self._abrir_ultimo_reporte,
+        )
+        self.btn_abrir_reporte.grid(row=0, column=2, sticky="e")
 
         self._renderizar_calendario(forzar=True)
+
+    def establecer_estado_reporte(self, nombre_archivo, enlace, ya_subido=False):
+        self._ultimo_reporte_enlace = enlace
+        self._reporte_ya_subido = bool(ya_subido)
+
+        if self._reporte_ya_subido:
+            self.btn_generar_reporte.configure(
+                state="disabled",
+                text="  Reporte ya subido",
+                fg_color="#8C9A86",
+            )
+            self.btn_abrir_reporte.configure(
+                fg_color=COLOR_EDITAR_FONDO,
+                border_color=COLOR_PRIMARIO,
+                text="  Abrir en Drive",
+            )
+            self.lbl_fecha_activa.configure(
+                text=f"  Fecha: {self.fecha_seleccionada.strftime('%Y-%m-%d')} · Subido a Drive"
+            )
+        else:
+            self.btn_generar_reporte.configure(
+                state="normal",
+                text="  Subir reporte a Drive",
+                fg_color=COLOR_SECUNDARIO,
+            )
+            self.btn_abrir_reporte.configure(
+                fg_color=COLOR_EDITAR_FONDO,
+                border_color="#C9D1BC",
+                text="  Abrir en Drive",
+            )
+            self.lbl_fecha_activa.configure(
+                text=f"  Fecha: {self.fecha_seleccionada.strftime('%Y-%m-%d')}"
+            )
+
+    def establecer_ultimo_reporte(self, nombre_archivo, enlace):
+        self.establecer_estado_reporte(
+            nombre_archivo=nombre_archivo,
+            enlace=enlace,
+            ya_subido=bool(enlace),
+        )
+
+    def _abrir_ultimo_reporte(self):
+        if not self._ultimo_reporte_enlace:
+            messagebox.showinfo(
+                "Sin reporte generado",
+                "Primero genera y sube el reporte a Drive para poder abrirlo.",
+            )
+            return
+
+        enlace = str(self._ultimo_reporte_enlace).strip()
+        try:
+            if os.name == "nt":
+                os.startfile(enlace)
+            else:
+                webbrowser.open(enlace)
+        except Exception as e:
+            try:
+                webbrowser.open(enlace)
+            except Exception:
+                messagebox.showerror(
+                    "Error al abrir enlace",
+                    f"No se pudo abrir el enlace en el navegador:\n{enlace}\n\nDetalle: {e}",
+                )
 
     def _construir_panel_filtros(self):
         col_izq = ctk.CTkFrame(self.frame_tablero, fg_color="transparent")
@@ -211,7 +310,7 @@ class AsistenciaView(ctk.CTkFrame):
             fg_color=COLOR_EDITAR_FONDO,
             border_width=1,
             border_color="#C9D1BC",
-            corner_radius=14,
+            corner_radius=12,
         )
         tarjeta_fecha.grid(row=7, column=0, sticky="ew")
         tarjeta_fecha.grid_columnconfigure(0, weight=1)
@@ -232,7 +331,7 @@ class AsistenciaView(ctk.CTkFrame):
             fg_color="#F7F8F2",
             border_width=1,
             border_color="#E3E7D9",
-            corner_radius=16,
+            corner_radius=14,
         )
         col_der.grid(row=0, column=1, padx=(6, 16), pady=14, sticky="ne")
 
@@ -310,7 +409,7 @@ class AsistenciaView(ctk.CTkFrame):
                     text="",
                     width=34,
                     height=25,
-                    corner_radius=10,
+                    corner_radius=7,
                     font=fuente_dato(10),
                 )
                 btn.grid(row=fila, column=col, padx=2, pady=2)
@@ -630,7 +729,7 @@ class AsistenciaView(ctk.CTkFrame):
             fg_color=bg,
             border_width=1,
             border_color=borde,
-            corner_radius=10,
+            corner_radius=9,
         )
         badge.pack(side="left")
 
@@ -683,7 +782,7 @@ class AsistenciaView(ctk.CTkFrame):
             texto_resumen += " (Sin registro previo)"
 
         header = ctk.CTkFrame(
-            self.frame_lista_profesores, fg_color="#EEF0E7", corner_radius=16
+            self.frame_lista_profesores, fg_color="#EEF0E7", corner_radius=10
         )
         header.pack(fill="x", padx=14, pady=(14, 6))
         header.grid_columnconfigure(0, weight=1)
@@ -732,7 +831,7 @@ class AsistenciaView(ctk.CTkFrame):
                     font=fuente_etiqueta(8),
                     text_color=COLOR_PRIMARIO,
                     fg_color=COLOR_EDITAR_FONDO,
-                    corner_radius=9,
+                    corner_radius=6,
                 ).pack(side="left", padx=(8, 0))
 
             cont_derecho = ctk.CTkFrame(item, fg_color="transparent")
@@ -758,7 +857,7 @@ class AsistenciaView(ctk.CTkFrame):
                 unselected_hover_color="#D8DDCC",
                 text_color=COLOR_TITULO,
                 border_width=0,
-                corner_radius=12,
+                corner_radius=10,
                 height=32,
                 font=fuente(10),
                 command=lambda val, pid=prof_id: self._configurar_panel_detalle(
@@ -771,7 +870,7 @@ class AsistenciaView(ctk.CTkFrame):
             frame_detalle = ctk.CTkFrame(
                 item,
                 fg_color="#F7F8F2",
-                corner_radius=12,
+                corner_radius=10,
                 border_width=1,
                 border_color="#E3E7D9",
             )
@@ -855,11 +954,12 @@ class AsistenciaView(ctk.CTkFrame):
             motivo_val = "Sin motivo"
 
             if estado == "Retardo":
+                texto_min = dict_w["minutos"].get().strip()
                 try:
-                    min_val = max(0, int(dict_w["minutos"].get().strip()))
+                    min_val = max(0, int(texto_min))
                 except ValueError:
                     min_val = 0
-                motivo_val = dict_w["motivo"].get()
+                motivo_val = dict_w["motivo"].get() or "Sin motivo"
             elif estado == "Justificado":
                 motivo_val = dict_w["motivo"].get() or "Personal"
 

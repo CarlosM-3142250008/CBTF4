@@ -19,7 +19,6 @@ from views.typography import (
     fuente_numero,
     fuente_titulo,
 )
-from views.ui_utils import redondear_ventana
 
 
 COLOR_PRIMARIO = VERDE_PRIMARIO
@@ -58,7 +57,7 @@ class TimePicker(ctk.CTkFrame):
         self._caja = ctk.CTkFrame(
             self,
             fg_color=COLOR_CAJA,
-            corner_radius=12,
+            corner_radius=10,
             border_width=0,
             border_color=COLOR_BORDE,
             height=32,
@@ -160,9 +159,8 @@ class TimePicker(ctk.CTkFrame):
         x = max(8, min(x, popup.winfo_screenwidth() - ancho - 8))
         y = max(8, min(y, popup.winfo_screenheight() - alto - 60))
         popup.geometry(f"{ancho}x{alto}+{x}+{y}")
-        popup.after(50, lambda: redondear_ventana(popup))
 
-        contenedor = ctk.CTkFrame(popup, fg_color=COLOR_FONDO_POPUP, corner_radius=18)
+        contenedor = ctk.CTkFrame(popup, fg_color=COLOR_FONDO_POPUP, corner_radius=16)
         contenedor.pack(fill="both", expand=True, padx=10, pady=10)
 
         ctk.CTkLabel(
@@ -181,7 +179,7 @@ class TimePicker(ctk.CTkFrame):
             text_color=COLOR_TEXTO_SUAVE,
         ).pack(anchor="w", padx=16)
 
-        preview = ctk.CTkFrame(contenedor, fg_color=COLOR_CAJA, corner_radius=14)
+        preview = ctk.CTkFrame(contenedor, fg_color=COLOR_CAJA, corner_radius=12)
         preview.pack(fill="x", padx=16, pady=(10, 8))
 
         lbl_preview = ctk.CTkLabel(
@@ -234,7 +232,7 @@ class TimePicker(ctk.CTkFrame):
             scroll = ctk.CTkScrollableFrame(
                 marco,
                 fg_color="#F8F9F3",
-                corner_radius=12,
+                corner_radius=10,
                 width=130,
                 height=190,
             )
@@ -246,7 +244,7 @@ class TimePicker(ctk.CTkFrame):
                     text=f"{valor:02d}",
                     width=100,
                     height=27,
-                    corner_radius=12,
+                    corner_radius=8,
                     fg_color="transparent",
                     hover_color=COLOR_CAJA,
                     text_color=COLOR_TEXTO,
@@ -306,7 +304,7 @@ class TimePicker(ctk.CTkFrame):
             text="Ahora",
             width=76,
             height=32,
-            corner_radius=12,
+            corner_radius=10,
             fg_color="transparent",
             hover_color=COLOR_CAJA,
             border_width=0,
@@ -321,7 +319,7 @@ class TimePicker(ctk.CTkFrame):
             text="Aceptar",
             width=90,
             height=32,
-            corner_radius=12,
+            corner_radius=10,
             fg_color=COLOR_PRIMARIO,
             hover_color=COLOR_PRIMARIO_HOVER,
             text_color=TEXTO_INVERSO,
@@ -335,7 +333,7 @@ class TimePicker(ctk.CTkFrame):
             text="Cancelar",
             width=80,
             height=32,
-            corner_radius=12,
+            corner_radius=10,
             fg_color="transparent",
             hover_color=COLOR_CAJA,
             text_color=COLOR_TEXTO_SUAVE,

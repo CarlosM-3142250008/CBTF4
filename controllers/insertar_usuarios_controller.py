@@ -12,9 +12,6 @@ class UsuariosController:
         self._carga_after_id = None
         self._datos_cargados = False
         self._usuario_editando = None
-        
-        # Nueva bandera para evitar múltiples ventanas emergentes simultáneas
-        self._eliminando_usuario = False
 
         self.roles_map = {
             "Jefe de Academia": 1,
@@ -62,17 +59,6 @@ class UsuariosController:
             return
         if not usuario:
             return
-
-        # Evita que un doble clic en "Editar" vuelva a precargar el mismo
-        # usuario: si ya está en edición, solo se enfoca el formulario.
-        id_usuario = usuario.get("id_usuario")
-        if (
-            self._usuario_editando
-            and self._usuario_editando.get("id_usuario") == id_usuario
-        ):
-            self.view.enfocar_formulario()
-            return
-
         self._usuario_editando = dict(usuario)
         self.view.cargar_datos_edicion(self._usuario_editando)
 
@@ -176,10 +162,6 @@ class UsuariosController:
             return False
 
     def eliminar_usuario(self, id_usuario):
-        # Si ya se está procesando una eliminación, ignorar clics adicionales
-        if self._eliminando_usuario:
-            return
-
         if not self.es_admin:
             messagebox.showwarning(
                 "Acceso restringido",
@@ -194,15 +176,10 @@ class UsuariosController:
             )
             return
 
-        # Activamos la bandera antes de preguntar para bloquear clics rápidos
-        self._eliminando_usuario = True
-
         if not messagebox.askyesno(
             "Eliminar usuario",
             "¿Deseas eliminar este usuario?\n\nEsta acción no se puede deshacer.",
         ):
-            # Si el usuario dice que NO, liberamos la bandera para que pueda volver a intentar si quiere
-            self._eliminando_usuario = False
             return
 
         if self.model.eliminar_usuario(id_usuario):
@@ -216,6 +193,3 @@ class UsuariosController:
                 "Error",
                 "No se pudo eliminar el usuario. Revisa la consola para ver el detalle.",
             )
-        
-        # Al terminar el proceso (éxito o error), liberamos la bandera
-        self._eliminando_usuario = False

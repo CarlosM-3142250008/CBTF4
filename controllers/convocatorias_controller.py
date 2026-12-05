@@ -149,13 +149,6 @@ class ConvocatoriasController:
             )
             return
 
-        # Si ya se está editando esta misma convocatoria, no se vuelve a
-        # precargar el formulario: solo se enfoca para evitar acciones
-        # repetidas cuando se hace doble clic en "Editar".
-        if self.id_convocatoria_edicion == id_convocatoria:
-            self.view.enfocar_formulario()
-            return
-
         self.id_convocatoria_edicion = id_convocatoria
         self.view.cargar_datos_edicion(convocatoria)
 

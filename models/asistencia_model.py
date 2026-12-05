@@ -175,6 +175,38 @@ class AsistenciaModel:
             )
         return resultado
 
+    def obtener_reporte_asistencias(self, id_sesion=None, fecha=None):
+        condiciones = []
+        parametros = []
+
+        if id_sesion:
+            condiciones.append("a.id_sesion = %s")
+            parametros.append(id_sesion)
+        if fecha:
+            condiciones.append("a.fecha = %s")
+            parametros.append(fecha)
+
+        where_sql = f"WHERE {' AND '.join(condiciones)}" if condiciones else ""
+
+        query = f"""
+            SELECT
+                a.fecha,
+                ac.nombre_academia,
+                c.tipo_sesion,
+                a.momento,
+                CONCAT(u.nombre, ' ', u.ape_pat, ' ', COALESCE(u.ape_mat, '')) AS docente,
+                a.estatus,
+                a.minutos_retardo,
+                a.motivo_justificacion
+            FROM "CBTF".asistencias a
+            JOIN "CBTF".usuarios u ON a.id_usuario = u.id_usuario
+            JOIN "CBTF".convocatorias c ON a.id_sesion = c.id_convocatoria
+            JOIN "CBTF".academias ac ON c.id_academia = ac.id_academia
+            {where_sql}
+            ORDER BY a.fecha DESC, a.momento ASC, u.id_usuario ASC;
+        """
+        return self.db.ejecutar_consulta(query, tuple(parametros) if parametros else ()) or []
+
     def guardar_asistencias(self, registros, id_sesion, fecha, momento="Inicio de Sesión"):
         if not id_sesion or not registros:
             return 0
@@ -207,9 +239,9 @@ class AsistenciaModel:
                         """
                         SELECT id_asistencia
                         FROM "CBTF".asistencias
-                        WHERE id_sesion = %s AND id_usuario = %s AND momento = %s AND fecha = %s;
+                        WHERE id_sesion = %s AND id_usuario = %s AND momento = %s;
                         """,
-                        (id_sesion, id_usuario, momento, fecha),
+                        (id_sesion, id_usuario, momento),
                     )
                     existente = cursor.fetchone()
 
@@ -222,12 +254,13 @@ class AsistenciaModel:
                         cursor.execute(
                             """
                             UPDATE "CBTF".asistencias
-                            SET estatus = %s,
+                            SET fecha = %s,
+                                estatus = %s,
                                 minutos_retardo = %s,
                                 motivo_justificacion = %s
                             WHERE id_asistencia = %s;
                             """,
-                            (estado, minutos, motivo, id_asist),
+                            (fecha, estado, minutos, motivo, id_asist),
                         )
                     else:
                         max_id += 1
