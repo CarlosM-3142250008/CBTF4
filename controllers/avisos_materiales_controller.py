@@ -5,6 +5,7 @@ from tkinter import messagebox
 
 from models.avisos_materiales_model import AvisosMaterialesModel
 from models.convocatoria_model import ConvocatoriaModel
+from views.dialogos import confirmar_eliminacion
 from views.ui_utils import parse_fecha
 
 # Carpeta local donde se conservan los archivos subidos desde el equipo.
@@ -26,6 +27,8 @@ class AvisosMaterialesController:
         self.material_en_edicion = None
         self._carga_after_id = None
         self._datos_cargados = False
+        # Evita que un doble clic abra dos confirmaciones de borrado.
+        self._eliminacion_en_curso = False
 
         # La vista dibuja las acciones administrativas únicamente para el administrador.
         self.view.puede_eliminar = self.es_admin
@@ -338,64 +341,100 @@ class AvisosMaterialesController:
         except OSError as e:
             print(f"--> No se pudo borrar el archivo {ruta}: {e}")
 
+    def _alerta(self, tipo, titulo, mensaje):
+        """Muestra un aviso modal sobre la ventana que contiene la vista."""
+        try:
+            parent = self.view.winfo_toplevel()
+        except Exception:
+            parent = None
+        if parent is None:
+            return tipo(titulo, mensaje)
+        return tipo(titulo, mensaje, parent=parent)
+
     def eliminar_aviso(self, id_aviso):
         """Elimina un aviso. Solo disponible para el administrador."""
-        if not self.es_admin:
-            messagebox.showwarning(
-                "Acceso restringido",
-                "Solo el administrador puede eliminar avisos."
-            )
+        if self._eliminacion_en_curso:
             return
+        self._eliminacion_en_curso = True
+        try:
+            if not self.es_admin:
+                self._alerta(
+                    messagebox.showwarning,
+                    "Acceso restringido",
+                    "Solo el administrador puede eliminar avisos.",
+                )
+                return
 
-        if not messagebox.askyesno(
-            "Eliminar aviso",
-            "¿Deseas eliminar este aviso?\n\nEsta acción no se puede deshacer."
-        ):
-            return
+            if not confirmar_eliminacion(
+                self.view,
+                "Eliminar aviso",
+                "¿Deseas eliminar este aviso?\n\nEsta acción no se puede deshacer.",
+            ):
+                return
 
-        if self.model.eliminar_aviso(id_aviso):
-            if self.aviso_en_edicion and self.aviso_en_edicion.get('id_aviso') == id_aviso:
-                self.cancelar_edicion_aviso()
-            messagebox.showinfo("Aviso eliminado", "El aviso se eliminó correctamente.")
-            self.cargar_datos()
-        else:
-            messagebox.showerror(
-                "Error",
-                "No se pudo eliminar el aviso. Revisa la consola para ver el detalle."
-            )
+            if self.model.eliminar_aviso(id_aviso):
+                if self.aviso_en_edicion and self.aviso_en_edicion.get('id_aviso') == id_aviso:
+                    self.cancelar_edicion_aviso()
+                self._alerta(
+                    messagebox.showinfo,
+                    "Aviso eliminado",
+                    "El aviso se eliminó correctamente.",
+                )
+                self.cargar_datos()
+            else:
+                self._alerta(
+                    messagebox.showerror,
+                    "Error",
+                    "No se pudo eliminar el aviso. Revisa la consola para ver el detalle.",
+                )
+        finally:
+            self._eliminacion_en_curso = False
 
     def eliminar_material(self, id_material):
         """Elimina un material. Solo disponible para el administrador."""
-        if not self.es_admin:
-            messagebox.showwarning(
-                "Acceso restringido",
-                "Solo el administrador puede eliminar materiales."
-            )
+        if self._eliminacion_en_curso:
             return
+        self._eliminacion_en_curso = True
+        try:
+            if not self.es_admin:
+                self._alerta(
+                    messagebox.showwarning,
+                    "Acceso restringido",
+                    "Solo el administrador puede eliminar materiales.",
+                )
+                return
 
-        if not messagebox.askyesno(
-            "Eliminar material",
-            "¿Deseas eliminar este material?\n\nEsta acción no se puede deshacer."
-        ):
-            return
+            if not confirmar_eliminacion(
+                self.view,
+                "Eliminar material",
+                "¿Deseas eliminar este material?\n\nEsta acción no se puede deshacer.",
+            ):
+                return
 
-        # guarda los datos del material antes de borrarlo para tener el link
-        material = self.model.obtener_material(id_material)
+            # guarda los datos del material antes de borrarlo para tener el link
+            material = self.model.obtener_material(id_material)
 
-        if self.model.eliminar_material(id_material):
-            if self.material_en_edicion and self.material_en_edicion.get('id_material') == id_material:
-                self.cancelar_edicion_material()
-            if material:
-                enlace = material.get('enlace')
-                # si el link es de google drive tambien lo borra de ahi
-                if enlace and 'drive.google.com' in enlace:
-                    self._obtener_drive().eliminar_archivo(enlace)
-                else:
-                    self._borrar_archivo_subido(enlace)
-            messagebox.showinfo("Material eliminado", "El material se eliminó correctamente.")
-            self.cargar_datos()
-        else:
-            messagebox.showerror(
-                "Error",
-                "No se pudo eliminar el material. Revisa la consola para ver el detalle."
-            )
+            if self.model.eliminar_material(id_material):
+                if self.material_en_edicion and self.material_en_edicion.get('id_material') == id_material:
+                    self.cancelar_edicion_material()
+                if material:
+                    enlace = material.get('enlace')
+                    # si el link es de google drive tambien lo borra de ahi
+                    if enlace and 'drive.google.com' in enlace:
+                        self._obtener_drive().eliminar_archivo(enlace)
+                    else:
+                        self._borrar_archivo_subido(enlace)
+                self._alerta(
+                    messagebox.showinfo,
+                    "Material eliminado",
+                    "El material se eliminó correctamente.",
+                )
+                self.cargar_datos()
+            else:
+                self._alerta(
+                    messagebox.showerror,
+                    "Error",
+                    "No se pudo eliminar el material. Revisa la consola para ver el detalle.",
+                )
+        finally:
+            self._eliminacion_en_curso = False

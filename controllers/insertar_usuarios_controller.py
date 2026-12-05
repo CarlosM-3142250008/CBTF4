@@ -1,5 +1,7 @@
 from tkinter import messagebox
+
 from models.insertar_usuarios_model import UsuarioGestionModel
+from views.dialogos import confirmar_eliminacion
 
 
 class UsuariosController:
@@ -12,6 +14,8 @@ class UsuariosController:
         self._carga_after_id = None
         self._datos_cargados = False
         self._usuario_editando = None
+        # Evita que un doble clic abra dos confirmaciones de borrado.
+        self._eliminacion_en_curso = False
 
         self.roles_map = {
             "Jefe de Academia": 1,
@@ -161,35 +165,59 @@ class UsuariosController:
         except (TypeError, ValueError):
             return False
 
+    def _alerta(self, tipo, titulo, mensaje):
+        """Muestra un aviso modal sobre la ventana que contiene la vista."""
+        try:
+            parent = self.view.winfo_toplevel()
+        except Exception:
+            parent = None
+        if parent is None:
+            return tipo(titulo, mensaje)
+        return tipo(titulo, mensaje, parent=parent)
+
     def eliminar_usuario(self, id_usuario):
-        if not self.es_admin:
-            messagebox.showwarning(
-                "Acceso restringido",
-                "Solo el administrador puede eliminar usuarios.",
-            )
+        if self._eliminacion_en_curso:
             return
+        self._eliminacion_en_curso = True
+        try:
+            if not self.es_admin:
+                self._alerta(
+                    messagebox.showwarning,
+                    "Acceso restringido",
+                    "Solo el administrador puede eliminar usuarios.",
+                )
+                return
 
-        if self._es_usuario_actual(id_usuario):
-            messagebox.showwarning(
-                "Acción no permitida",
-                "No puedes eliminar tu propio usuario mientras tienes la sesión iniciada.",
-            )
-            return
+            if self._es_usuario_actual(id_usuario):
+                self._alerta(
+                    messagebox.showwarning,
+                    "Acción no permitida",
+                    "No puedes eliminar tu propio usuario mientras tienes la sesión iniciada.",
+                )
+                return
 
-        if not messagebox.askyesno(
-            "Eliminar usuario",
-            "¿Deseas eliminar este usuario?\n\nEsta acción no se puede deshacer.",
-        ):
-            return
+            if not confirmar_eliminacion(
+                self.view,
+                "Eliminar usuario",
+                "¿Deseas eliminar este usuario?\n\nEsta acción no se puede deshacer.",
+            ):
+                return
 
-        if self.model.eliminar_usuario(id_usuario):
-            messagebox.showinfo("Usuario eliminado", "El usuario se eliminó correctamente.")
-            if self._usuario_editando and int(self._usuario_editando.get("id_usuario", -1)) == int(id_usuario):
-                self._usuario_editando = None
-                self.view.salir_modo_edicion()
-            self.cargar_usuarios()
-        else:
-            messagebox.showerror(
-                "Error",
-                "No se pudo eliminar el usuario. Revisa la consola para ver el detalle.",
-            )
+            if self.model.eliminar_usuario(id_usuario):
+                self._alerta(
+                    messagebox.showinfo,
+                    "Usuario eliminado",
+                    "El usuario se eliminó correctamente.",
+                )
+                if self._usuario_editando and int(self._usuario_editando.get("id_usuario", -1)) == int(id_usuario):
+                    self._usuario_editando = None
+                    self.view.salir_modo_edicion()
+                self.cargar_usuarios()
+            else:
+                self._alerta(
+                    messagebox.showerror,
+                    "Error",
+                    "No se pudo eliminar el usuario. Revisa la consola para ver el detalle.",
+                )
+        finally:
+            self._eliminacion_en_curso = False

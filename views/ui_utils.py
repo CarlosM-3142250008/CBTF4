@@ -210,8 +210,13 @@ def crear_badge(parent, texto, color=COLOR_NUEVO, text_color=TEXTO_INVERSO, anch
 
 
 def crear_boton_eliminar(parent, command):
-    """Botón de eliminación discreto, solo visible para administradores."""
-    return ctk.CTkButton(
+    """Botón de eliminación discreto, solo visible para administradores.
+
+    El botón se deshabilita mientras su acción está en curso. Así un doble
+    clic no puede abrir dos confirmaciones ni repetir el borrado, incluso si
+    el diálogo modal tarda en tomar el control.
+    """
+    boton = ctk.CTkButton(
         parent,
         text=" Eliminar",
         image=icono("trash-2", 14, COLOR_ELIMINAR),
@@ -225,8 +230,35 @@ def crear_boton_eliminar(parent, command):
         border_color=COLOR_ELIMINAR_BORDE,
         text_color=COLOR_ELIMINAR,
         font=fuente_titulo(10),
-        command=command,
     )
+
+    def ejecutar():
+        try:
+            if boton.cget("state") == "disabled":
+                return
+            boton.configure(state="disabled")
+        except Exception:
+            pass
+        try:
+            command()
+        finally:
+            # Si el borrado tuvo éxito, la tarjeta se reconstruye y este
+            # botón desaparece. Si se canceló, se reactiva un instante
+            # después para evitar un segundo clic accidental.
+            def reactivar():
+                try:
+                    if boton.winfo_exists():
+                        boton.configure(state="normal")
+                except Exception:
+                    pass
+
+            try:
+                boton.after(350, reactivar)
+            except Exception:
+                pass
+
+    boton.configure(command=ejecutar)
+    return boton
 
 
 def crear_boton_editar(parent, command):
