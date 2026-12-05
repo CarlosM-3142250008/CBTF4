@@ -22,7 +22,9 @@ class AsistenciaController:
         self._ultima_sesion_id = None
         self._guardando = False
         self._generando_reporte = False
-        self._reportes_subidos = {}
+        # El historial se carga desde la base para que el estado de los
+        # reportes sobreviva al cierre y reapertura de la aplicación.
+        self._reportes_subidos = self._cargar_reportes_subidos()
 
         self.view.on_seleccionar_fecha = self._al_cambiar_fecha
         self.view.on_cambiar_sesion = self._al_cambiar_sesion
@@ -56,6 +58,56 @@ class AsistenciaController:
     @staticmethod
     def _clave_reporte(id_sesion, fecha):
         return (id_sesion or "sin_sesion", str(fecha)[:10])
+
+    @staticmethod
+    def _nombre_reporte(id_sesion, fecha):
+        """Nombre estable para que Drive no guarde copias de la misma sesión."""
+        fecha_limpia = "".join(
+            c for c in str(fecha)[:10] if c.isalnum() or c in ("-", "_")
+        ).strip() or "General"
+        sesion = f"S{id_sesion}" if id_sesion else "General"
+        return f"Reporte_Asistencia_{fecha_limpia}_{sesion}.pdf"
+
+    def _cargar_reportes_subidos(self):
+        try:
+            filas = self.model.obtener_reportes_subidos() or []
+        except Exception as e:
+            print(f"--> No se pudo cargar el historial de reportes: {e}")
+            return {}
+
+        mapa = {}
+        for fila in filas:
+            try:
+                clave = self._clave_reporte(fila.get("id_sesion"), fila.get("fecha"))
+                mapa[clave] = {
+                    "nombre": fila.get("nombre_archivo"),
+                    "enlace": fila.get("enlace_drive"),
+                }
+            except Exception:
+                continue
+        return mapa
+
+    def _consultar_reporte_persistido(self, id_sesion, fecha):
+        """Devuelve el reporte ya registrado, consultando la base si hace falta."""
+        clave = self._clave_reporte(id_sesion, fecha)
+        if clave in self._reportes_subidos:
+            return self._reportes_subidos[clave]
+
+        try:
+            fila = self.model.obtener_reporte_subido(id_sesion, fecha)
+        except Exception as e:
+            print(f"--> No se pudo consultar el reporte en BD: {e}")
+            return None
+
+        if not fila:
+            return None
+
+        info = {
+            "nombre": fila.get("nombre_archivo"),
+            "enlace": fila.get("enlace_drive"),
+        }
+        self._reportes_subidos[clave] = info
+        return info
 
     def _obtener_fechas_con_cache(self, id_sesion, forzar=False):
         clave = id_sesion or "sin_sesion"
@@ -227,11 +279,15 @@ class AsistenciaController:
                 fecha=fecha_str,
                 momento=momento,
             )
+            ya_guardada = any(
+                bool(prof.get("tiene_registro")) for prof in profesores
+            )
             self.view.cargar_datos(
                 lista_profesores=profesores,
                 fecha=fecha_str,
                 momento=momento,
                 solo_lectura=True,
+                asistencia_guardada=ya_guardada,
             )
             return
 
@@ -250,11 +306,18 @@ class AsistenciaController:
             fecha=fecha_str,
             momento=momento,
         )
+        # Una vez guardado un momento, la lista se vuelve de solo lectura.
+        # El estado se deduce de la propia tabla de asistencias, por lo que
+        # se conserva aunque la aplicación se cierre y se vuelva a abrir.
+        ya_guardada = any(
+            bool(prof.get("tiene_registro")) for prof in profesores
+        )
         self.view.cargar_datos(
             lista_profesores=profesores,
             fecha=fecha_str,
             momento=momento,
-            solo_lectura=False,
+            solo_lectura=ya_guardada,
+            asistencia_guardada=ya_guardada,
         )
 
     def _validar_registros_antes_de_guardar(self, datos):
@@ -315,6 +378,19 @@ class AsistenciaController:
                     messagebox.showwarning("Validación de asistencia", mensaje)
                 return
 
+            if self.model.existe_asistencia_momento(
+                datos["id_sesion"], datos["fecha"], datos["momento"]
+            ):
+                messagebox.showinfo(
+                    "Asistencia ya guardada",
+                    "La asistencia de este momento ya fue guardada y no se "
+                    "volverá a registrar.\n\n"
+                    "Puedes consultarla en la lista; para otro momento de la "
+                    "sesión selecciona Inicio, Mitad o Final.",
+                )
+                self._al_cambiar_fecha()
+                return
+
             guardados = self.model.guardar_asistencias(
                 registros=datos["registros"],
                 id_sesion=datos["id_sesion"],
@@ -326,7 +402,10 @@ class AsistenciaController:
                 self._obtener_fechas_con_cache(datos["id_sesion"], forzar=True)
                 messagebox.showinfo(
                     "Éxito",
-                    f"Se guardó la asistencia del {datos['fecha']} ({guardados} docentes).",
+                    f"Se guardó la asistencia del {datos['fecha']} "
+                    f"({guardados} docentes).\n\n"
+                    "Este momento quedó guardado una sola vez y ya no puede "
+                    "modificarse desde esta pantalla.",
                 )
                 self._al_cambiar_fecha()
             else:
@@ -377,74 +456,98 @@ class AsistenciaController:
         if self._generando_reporte:
             return
 
-        filtros = self.view.obtener_filtros_actuales() or {}
-        id_sesion = filtros.get("id_sesion")
-        fecha = filtros.get("fecha")
-
-        if not fecha:
-            messagebox.showwarning(
-                "Sin fecha",
-                "Selecciona una fecha activa válida antes de generar el reporte.",
-            )
-            return
-
-        if self._es_dia_futuro(fecha):
-            messagebox.showwarning(
-                "Fecha posterior al día actual",
-                "No se puede tomar lista ni generar reporte para fechas posteriores al día actual.",
-            )
-            return
-
-        clave = self._clave_reporte(id_sesion, fecha)
-        if clave in self._reportes_subidos:
-            previo = self._reportes_subidos[clave]
-            self._sincronizar_estado_reporte_vista(id_sesion=id_sesion, fecha=fecha)
-            messagebox.showinfo(
-                "Reporte ya subido",
-                f"El reporte de la fecha {fecha} ya fue subido a Google Drive "
-                f"({previo.get('nombre')}).\n\n"
-                "Para evitar duplicados y saturar Drive, no se volverá a subir. "
-                "Puedes consultarlo con el botón 'Abrir en Drive'.",
-            )
-            return
-
-        es_pasado = self._es_dia_pasado(fecha)
-        faltantes = self._momentos_faltantes(id_sesion=id_sesion, fecha=fecha)
-
-        if faltantes and not es_pasado:
-            lista_faltantes = "\n".join(f"• {m}" for m in faltantes)
-            messagebox.showwarning(
-                "Pase de lista incompleto",
-                "El reporte solo puede generarse cuando se haya tomado lista en los tres momentos de la reunión.\n\n"
-                f"Momentos pendientes para {fecha}:\n{lista_faltantes}",
-            )
-            return
-
-        if faltantes and es_pasado:
-            filas = self.model.obtener_reporte_asistencias(id_sesion=id_sesion, fecha=fecha)
-            if not filas:
-                filas = self._construir_filas_sin_pase_previo(id_sesion=id_sesion, fecha=fecha)
-        else:
-            filas = self.model.obtener_reporte_asistencias(id_sesion=id_sesion, fecha=fecha)
-
-        if not filas:
-            messagebox.showwarning(
-                "Sin registros",
-                "No se encontraron registros para generar el reporte.",
-            )
-            return
-
+        # La guardia se activa antes de consultar la base o Drive para que
+        # un doble clic no alcance a iniciar dos subidas en paralelo.
         self._generando_reporte = True
+        id_sesion = None
+        fecha = None
         try:
-            self.view.btn_generar_reporte.configure(state="disabled")
-            from models.reporte_service import ReporteService
+            try:
+                self.view.btn_generar_reporte.configure(state="disabled")
+            except Exception:
+                pass
 
-            servicio = ReporteService()
-            resultado = servicio.generar_y_subir_asistencias(
-                filas,
-                etiqueta=fecha,
-                subcarpeta="Reportes",
-            )
+            filtros = self.view.obtener_filtros_actuales() or {}
+            id_sesion = filtros.get("id_sesion")
+            fecha = filtros.get("fecha")
+
+            if not fecha:
+                messagebox.showwarning(
+                    "Sin fecha",
+                    "Selecciona una fecha activa válida antes de generar el reporte.",
+                )
+                return
+
+            if self._es_dia_futuro(fecha):
+                messagebox.showwarning(
+                    "Fecha posterior al día actual",
+                    "No se puede tomar lista ni generar reporte para fechas posteriores al día actual.",
+                )
+                return
+
+            previo = self._consultar_reporte_persistido(id_sesion, fecha)
+            if previo:
+                self._sincronizar_estado_reporte_vista(
+                    id_sesion=id_sesion, fecha=fecha
+                )
+                messagebox.showinfo(
+                    "Reporte ya subido",
+                    f"El reporte de la fecha {fecha} ya fue subido a Google Drive "
+                    f"({previo.get('nombre')}).\n\n"
+                    "Para evitar duplicados y saturar Drive, no se volverá a subir. "
+                    "Puedes consultarlo con el botón 'Abrir en Drive'.",
+                )
+                return
+
+            es_pasado = self._es_dia_pasado(fecha)
+            faltantes = self._momentos_faltantes(id_sesion=id_sesion, fecha=fecha)
+
+            if faltantes and not es_pasado:
+                lista_faltantes = "\n".join(f"• {m}" for m in faltantes)
+                messagebox.showwarning(
+                    "Pase de lista incompleto",
+                    "El reporte solo puede generarse cuando se haya tomado lista en los tres momentos de la reunión.\n\n"
+                    f"Momentos pendientes para {fecha}:\n{lista_faltantes}",
+                )
+                return
+
+            if faltantes and es_pasado:
+                filas = self.model.obtener_reporte_asistencias(
+                    id_sesion=id_sesion, fecha=fecha
+                )
+                if not filas:
+                    filas = self._construir_filas_sin_pase_previo(
+                        id_sesion=id_sesion, fecha=fecha
+                    )
+            else:
+                filas = self.model.obtener_reporte_asistencias(
+                    id_sesion=id_sesion, fecha=fecha
+                )
+
+            if not filas:
+                messagebox.showwarning(
+                    "Sin registros",
+                    "No se encontraron registros para generar el reporte.",
+                )
+                return
+
+            try:
+                from models.reporte_service import ReporteService
+
+                servicio = ReporteService()
+                resultado = servicio.generar_y_subir_asistencias(
+                    filas,
+                    etiqueta=fecha,
+                    subcarpeta="Reportes",
+                    nombre_archivo=self._nombre_reporte(id_sesion, fecha),
+                )
+            except Exception as e:
+                print(f"--> Error al generar el reporte de asistencias: {e}")
+                messagebox.showerror(
+                    "Error",
+                    "No se pudo generar o subir el reporte PDF a Google Drive.",
+                )
+                return
 
             if not resultado or not resultado.get("enlace"):
                 messagebox.showerror(
@@ -453,18 +556,59 @@ class AsistenciaController:
                 )
                 return
 
-            self._reportes_subidos[clave] = {
-                "nombre": resultado["nombre"],
-                "enlace": resultado["enlace"],
-            }
-            self._sincronizar_estado_reporte_vista(id_sesion=id_sesion, fecha=fecha)
+            registro = None
+            try:
+                registro = self.model.registrar_reporte_subido(
+                    id_sesion=id_sesion,
+                    fecha=fecha,
+                    nombre_archivo=resultado["nombre"],
+                    enlace_drive=resultado["enlace"],
+                )
+            except Exception as e:
+                print(f"--> No se pudo registrar el reporte en BD: {e}")
+
+            clave = self._clave_reporte(id_sesion, fecha)
+            enlace_para_abrir = resultado["enlace"]
+            nombre_para_mostrar = resultado["nombre"]
+
+            if registro and registro.get("enlace_drive"):
+                enlace_guardado = registro["enlace_drive"]
+                nombre_guardado = (
+                    registro.get("nombre_archivo") or resultado["nombre"]
+                )
+                # Si otra instancia registró primero la misma sesión y
+                # fecha, se descarta la copia que acabamos de subir.
+                if enlace_guardado != resultado["enlace"]:
+                    try:
+                        drive = getattr(servicio, "drive", None)
+                        if drive is None:
+                            drive = servicio._obtener_drive()
+                        drive.eliminar_archivo(resultado["enlace"])
+                    except Exception as e:
+                        print(f"--> No se pudo eliminar la copia duplicada: {e}")
+                self._reportes_subidos[clave] = {
+                    "nombre": nombre_guardado,
+                    "enlace": enlace_guardado,
+                }
+                enlace_para_abrir = enlace_guardado
+                nombre_para_mostrar = nombre_guardado
+            else:
+                self._reportes_subidos[clave] = {
+                    "nombre": resultado["nombre"],
+                    "enlace": resultado["enlace"],
+                }
+
+            self._sincronizar_estado_reporte_vista(
+                id_sesion=id_sesion, fecha=fecha
+            )
 
             abrir = messagebox.askyesno(
                 "Reporte PDF en Drive",
-                f"El reporte '{resultado['nombre']}' se subió a Google Drive.\n\n¿Deseas abrirlo ahora en tu navegador?",
+                f"El reporte '{nombre_para_mostrar}' se subió a Google Drive.\n\n"
+                "¿Deseas abrirlo ahora en tu navegador?",
             )
             if abrir:
-                enlace = str(resultado["enlace"]).strip()
+                enlace = str(enlace_para_abrir).strip()
                 try:
                     if os.name == "nt":
                         os.startfile(enlace)
@@ -474,4 +618,9 @@ class AsistenciaController:
                     webbrowser.open(enlace)
         finally:
             self._generando_reporte = False
-            self._sincronizar_estado_reporte_vista(id_sesion=id_sesion, fecha=fecha)
+            try:
+                self._sincronizar_estado_reporte_vista(
+                    id_sesion=id_sesion, fecha=fecha
+                )
+            except Exception:
+                pass

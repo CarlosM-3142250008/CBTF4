@@ -42,26 +42,47 @@ class ReporteService:
             self.drive = DriveService()
         return self.drive
 
-    def generar_y_subir_asistencias(self, filas, etiqueta="General", subcarpeta="Reportes"):
+    def generar_y_subir_asistencias(
+        self,
+        filas,
+        etiqueta="General",
+        subcarpeta="Reportes",
+        nombre_archivo=None,
+    ):
         if not filas:
             return None
 
-        marca = datetime.now().strftime("%Y%m%d_%H%M%S")
-        nombre_limpio = "".join(
-            c for c in str(etiqueta) if c.isalnum() or c in ("-", "_")
-        ).strip() or "General"
-        nombre_archivo = f"Reporte_Asistencia_{nombre_limpio}_{marca}.pdf"
-        ruta_temp = os.path.join(tempfile.gettempdir(), nombre_archivo)
+        if nombre_archivo:
+            nombre_reporte = os.path.basename(str(nombre_archivo))
+        else:
+            marca = datetime.now().strftime("%Y%m%d_%H%M%S")
+            nombre_limpio = "".join(
+                c for c in str(etiqueta) if c.isalnum() or c in ("-", "_")
+            ).strip() or "General"
+            nombre_reporte = f"Reporte_Asistencia_{nombre_limpio}_{marca}.pdf"
+
+        # El archivo temporal usa un nombre aleatorio para que dos intentos
+        # simultáneos no escriban sobre el mismo PDF. El nombre definitivo
+        # se envía por separado a Drive y es estable por sesión y fecha.
+        descriptor, ruta_temp = tempfile.mkstemp(
+            prefix="reporte_asistencia_", suffix=".pdf"
+        )
+        os.close(descriptor)
 
         try:
             self._construir_pdf(ruta_temp, filas, etiqueta)
             drive = self._obtener_drive()
-            enlace_drive = drive.subir_archivo(ruta_temp, nombre_academia=subcarpeta)
+            enlace_drive = drive.subir_archivo(
+                ruta_temp,
+                nombre_academia=subcarpeta,
+                nombre_remoto=nombre_reporte,
+                reutilizar_si_existe=True,
+            )
             if not enlace_drive:
                 return None
 
             return {
-                "nombre": nombre_archivo,
+                "nombre": nombre_reporte,
                 "enlace": enlace_drive,
             }
         finally:

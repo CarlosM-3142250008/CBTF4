@@ -97,13 +97,70 @@ class DriveService:
         )
         return carpeta.get("id")
 
-    def subir_archivo(self, ruta_local, nombre_academia=None):
+    @staticmethod
+    def _escapar_consulta(nombre):
+        return str(nombre).replace("\\", "\\\\").replace("'", "\\'")
+
+    def buscar_archivo(self, nombre_archivo, nombre_academia=None):
+        """Busca un archivo por nombre dentro de la carpeta destino.
+
+        Devuelve el primer archivo encontrado o ``None``. Se usa para no
+        volver a subir un reporte que ya existe en Drive, incluso si la
+        aplicación se cerró antes de guardar su registro local.
+        """
+        if not nombre_archivo:
+            return None
+
+        try:
+            carpeta_destino_id = self.obtener_o_crear_subcarpeta(nombre_academia)
+            nombre_limpio = self._escapar_consulta(nombre_archivo)
+            query = (
+                f"name = '{nombre_limpio}' and "
+                f"'{carpeta_destino_id}' in parents and "
+                f"trashed = false"
+            )
+            resultados = (
+                self.service.files()
+                .list(
+                    q=query,
+                    spaces="drive",
+                    fields="files(id, name, webViewLink)",
+                    supportsAllDrives=True,
+                    includeItemsFromAllDrives=True,
+                )
+                .execute()
+            )
+            archivos = resultados.get("files", [])
+            return archivos[0] if archivos else None
+        except Exception as e:
+            print(f"--> Error al buscar el archivo en Google Drive: {e}")
+            return None
+
+    def subir_archivo(
+        self,
+        ruta_local,
+        nombre_academia=None,
+        nombre_remoto=None,
+        reutilizar_si_existe=False,
+    ):
         if not os.path.exists(ruta_local):
             return None
 
         try:
             carpeta_destino_id = self.obtener_o_crear_subcarpeta(nombre_academia)
-            nombre_archivo = os.path.basename(ruta_local)
+            nombre_archivo = os.path.basename(nombre_remoto or ruta_local)
+
+            if reutilizar_si_existe:
+                existente = self.buscar_archivo(nombre_archivo, nombre_academia)
+                if existente:
+                    enlace = existente.get("webViewLink")
+                    if not enlace and existente.get("id"):
+                        enlace = (
+                            "https://drive.google.com/file/d/"
+                            f"{existente['id']}/view"
+                        )
+                    if enlace:
+                        return enlace
 
             metadata = {
                 "name": nombre_archivo,

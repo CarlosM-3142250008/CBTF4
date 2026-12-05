@@ -207,6 +207,158 @@ class AsistenciaModel:
         """
         return self.db.ejecutar_consulta(query, tuple(parametros) if parametros else ()) or []
 
+    def existe_asistencia_momento(self, id_sesion, fecha, momento):
+        """Indica si un momento de la sesión ya fue guardado.
+
+        La tabla de asistencias tiene una restricción única por sesión,
+        docente y momento, así que la existencia de cualquier fila es
+        suficiente para considerar que ese momento ya quedó registrado.
+        """
+        if not id_sesion or not fecha or not momento:
+            return False
+
+        filas = self.db.ejecutar_consulta(
+            """
+            SELECT 1 AS existe
+            FROM "CBTF".asistencias
+            WHERE id_sesion = %s AND fecha = %s AND momento = %s
+            LIMIT 1;
+            """,
+            (id_sesion, fecha, momento),
+        )
+        return bool(filas)
+
+    def obtener_reportes_subidos(self):
+        """Devuelve el historial persistente de reportes subidos a Drive."""
+        return self.db.ejecutar_consulta(
+            """
+            SELECT id_sesion, fecha, nombre_archivo, enlace_drive, subido_en
+            FROM "CBTF".reportes_asistencia_drive
+            ORDER BY subido_en DESC, id_reporte DESC;
+            """
+        ) or []
+
+    def obtener_reporte_subido(self, id_sesion, fecha):
+        """Busca el reporte persistido de una sesión y fecha concretas."""
+        if not fecha:
+            return None
+
+        if id_sesion:
+            filas = self.db.ejecutar_consulta(
+                """
+                SELECT id_sesion, fecha, nombre_archivo, enlace_drive, subido_en
+                FROM "CBTF".reportes_asistencia_drive
+                WHERE id_sesion = %s AND fecha = %s
+                LIMIT 1;
+                """,
+                (id_sesion, fecha),
+            )
+        else:
+            filas = self.db.ejecutar_consulta(
+                """
+                SELECT id_sesion, fecha, nombre_archivo, enlace_drive, subido_en
+                FROM "CBTF".reportes_asistencia_drive
+                WHERE id_sesion IS NULL AND fecha = %s
+                LIMIT 1;
+                """,
+                (fecha,),
+            )
+
+        return filas[0] if filas else None
+
+    def registrar_reporte_subido(
+        self, id_sesion, fecha, nombre_archivo, enlace_drive
+    ):
+        """Registra un reporte subido sin crear filas duplicadas.
+
+        Devuelve el registro que quedó guardado. Si otra instancia ya había
+        registrado la misma sesión y fecha, devuelve el registro existente
+        para que el controlador pueda descartar la copia recién subida.
+        """
+        if not fecha or not nombre_archivo or not enlace_drive:
+            return None
+
+        conexion = self.db.get_connection()
+        if not conexion:
+            return None
+
+        try:
+            with conexion.cursor() as cursor:
+                if id_sesion:
+                    cursor.execute(
+                        """
+                        INSERT INTO "CBTF".reportes_asistencia_drive
+                            (id_sesion, fecha, nombre_archivo, enlace_drive)
+                        VALUES (%s, %s, %s, %s)
+                        ON CONFLICT (id_sesion, fecha) DO NOTHING
+                        RETURNING id_sesion, fecha, nombre_archivo,
+                                  enlace_drive, subido_en;
+                        """,
+                        (id_sesion, fecha, nombre_archivo, enlace_drive),
+                    )
+                    fila = cursor.fetchone()
+                    if fila is None:
+                        cursor.execute(
+                            """
+                            SELECT id_sesion, fecha, nombre_archivo,
+                                   enlace_drive, subido_en
+                            FROM "CBTF".reportes_asistencia_drive
+                            WHERE id_sesion = %s AND fecha = %s
+                            LIMIT 1;
+                            """,
+                            (id_sesion, fecha),
+                        )
+                        fila = cursor.fetchone()
+                else:
+                    # PostgreSQL permite varios NULL en una restricción
+                    # única; se comprueba manualmente para no duplicar los
+                    # reportes generales de una misma fecha.
+                    cursor.execute(
+                        """
+                        SELECT id_sesion, fecha, nombre_archivo,
+                               enlace_drive, subido_en
+                        FROM "CBTF".reportes_asistencia_drive
+                        WHERE id_sesion IS NULL AND fecha = %s
+                        LIMIT 1
+                        FOR UPDATE;
+                        """,
+                        (fecha,),
+                    )
+                    fila = cursor.fetchone()
+                    if fila is None:
+                        cursor.execute(
+                            """
+                            INSERT INTO "CBTF".reportes_asistencia_drive
+                                (id_sesion, fecha, nombre_archivo, enlace_drive)
+                            VALUES (NULL, %s, %s, %s)
+                            RETURNING id_sesion, fecha, nombre_archivo,
+                                      enlace_drive, subido_en;
+                            """,
+                            (fecha, nombre_archivo, enlace_drive),
+                        )
+                        fila = cursor.fetchone()
+
+            conexion.commit()
+        except Exception as e:
+            print(f"--> Error al registrar el reporte en BD: {e}")
+            try:
+                conexion.rollback()
+            except Exception:
+                pass
+            return None
+        finally:
+            conexion.close()
+
+        if not fila:
+            return None
+        return {
+            "id_sesion": fila[0],
+            "fecha": fila[1],
+            "nombre_archivo": fila[2],
+            "enlace_drive": fila[3],
+            "subido_en": fila[4],
+        }
+
     def guardar_asistencias(self, registros, id_sesion, fecha, momento="Inicio de Sesión"):
         if not id_sesion or not registros:
             return 0

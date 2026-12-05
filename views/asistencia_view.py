@@ -89,6 +89,7 @@ class AsistenciaView(ctk.CTkFrame):
         self._mapa_sesiones = {}
         self._fechas_sesiones = {}
         self._solo_lectura = False
+        self._asistencia_guardada = False
         self._ultimo_reporte_enlace = None
         self._reporte_ya_subido = False
 
@@ -193,7 +194,7 @@ class AsistenciaView(ctk.CTkFrame):
                 text="  Abrir en Drive",
             )
             self.lbl_fecha_activa.configure(
-                text=f"  Fecha: {self.fecha_seleccionada.strftime('%Y-%m-%d')} · Subido a Drive"
+                text=f"  Fecha activa: {self.fecha_seleccionada.strftime('%Y-%m-%d')} · Subido a Drive"
             )
         else:
             self.btn_generar_reporte.configure(
@@ -207,7 +208,7 @@ class AsistenciaView(ctk.CTkFrame):
                 text="  Abrir en Drive",
             )
             self.lbl_fecha_activa.configure(
-                text=f"  Fecha: {self.fecha_seleccionada.strftime('%Y-%m-%d')}"
+                text=f"  Fecha activa: {self.fecha_seleccionada.strftime('%Y-%m-%d')}"
             )
 
     def establecer_ultimo_reporte(self, nombre_archivo, enlace):
@@ -747,18 +748,30 @@ class AsistenciaView(ctk.CTkFrame):
         momento=None,
         mensaje_vacio="No hay docentes registrados para mostrar en esta sesión.",
         solo_lectura=False,
+        asistencia_guardada=False,
     ):
         self._datos_cargados = True
         self._solo_lectura = bool(solo_lectura)
+        self._asistencia_guardada = bool(asistencia_guardada)
 
         for widget in self.frame_lista_profesores.winfo_children():
             widget.destroy()
 
         self.dict_widgets_estado.clear()
 
-        self.btn_guardar_asistencia.configure(
-            state="disabled" if self._solo_lectura else "normal"
-        )
+        if self._solo_lectura:
+            texto_guardar = (
+                "  Asistencia ya guardada"
+                if self._asistencia_guardada
+                else "  Guardar asistencia de la sesión"
+            )
+            self.btn_guardar_asistencia.configure(
+                state="disabled", text=texto_guardar
+            )
+        else:
+            self.btn_guardar_asistencia.configure(
+                state="normal", text="  Guardar asistencia de la sesión"
+            )
 
         if not lista_profesores:
             ctk.CTkLabel(
@@ -774,7 +787,9 @@ class AsistenciaView(ctk.CTkFrame):
         con_historial = sum(1 for p in lista_profesores if p.get("tiene_registro"))
 
         texto_resumen = f"DOCENTES · {fecha_mostrada} · {momento_mostrado}"
-        if self._solo_lectura:
+        if self._asistencia_guardada:
+            texto_resumen += " · Asistencia ya guardada"
+        elif self._solo_lectura:
             texto_resumen += " · Solo consulta"
         elif con_historial > 0:
             texto_resumen += f" ({con_historial} guardados)"
