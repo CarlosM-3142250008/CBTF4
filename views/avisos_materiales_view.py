@@ -34,6 +34,8 @@ from views.ui_utils import (
     COLOR_ELIMINAR_BORDE,
     COLOR_ELIMINAR_FONDO,
     COLOR_ENLACE,
+    COLOR_ETIQUETA_NUEVO,
+    COLOR_ETIQUETA_NUEVO_TEXTO,
     COLOR_INPUT_BG,
     COLOR_INPUT_BORDER,
     COLOR_NUEVO,
@@ -1330,7 +1332,11 @@ class AvisosMaterialesView(ctk.CTkFrame):
 
             if es_nuevo:
                 crear_badge(
-                    top_line, "NUEVO", color=COLOR_NUEVO, ancho=56
+                    top_line,
+                    "NUEVO",
+                    color=COLOR_ETIQUETA_NUEVO,
+                    text_color=COLOR_ETIQUETA_NUEVO_TEXTO,
+                    ancho=56,
                 ).grid(row=0, column=1, padx=(5, 0), sticky="e")
 
             meta = ctk.CTkFrame(card, fg_color="transparent")
@@ -1462,7 +1468,11 @@ class AvisosMaterialesView(ctk.CTkFrame):
 
             if es_nuevo:
                 crear_badge(
-                    top_line, "NUEVO", color=COLOR_NUEVO, ancho=56
+                    top_line,
+                    "NUEVO",
+                    color=COLOR_ETIQUETA_NUEVO,
+                    text_color=COLOR_ETIQUETA_NUEVO_TEXTO,
+                    ancho=56,
                 ).grid(row=0, column=1, padx=(5, 0), sticky="e")
 
             meta = ctk.CTkFrame(card, fg_color="transparent")

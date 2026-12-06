@@ -28,6 +28,8 @@ from views.ui_utils import (
     COLOR_BORDE,
     COLOR_EDITAR_FONDO,
     COLOR_ENLACE,
+    COLOR_ETIQUETA_NUEVO,
+    COLOR_ETIQUETA_NUEVO_TEXTO,
     COLOR_INPUT_BG,
     COLOR_INPUT_BORDER,
     COLOR_NUEVO,
@@ -561,7 +563,11 @@ class ConvocatoriasView(ctk.CTkFrame):
                 ).grid(row=0, column=2, padx=(6, 0), sticky="e")
             elif es_nuevo:
                 crear_badge(
-                    top_frame, "NUEVO", color=COLOR_NUEVO, ancho=60
+                    top_frame,
+                    "NUEVO",
+                    color=COLOR_ETIQUETA_NUEVO,
+                    text_color=COLOR_ETIQUETA_NUEVO_TEXTO,
+                    ancho=60,
                 ).grid(row=0, column=2, padx=(6, 0), sticky="e")
 
             meta = ctk.CTkFrame(card, fg_color="transparent")

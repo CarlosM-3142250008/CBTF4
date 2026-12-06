@@ -60,7 +60,7 @@ class DashboardController:
             self.view.btn_nav_usuarios.configure(command=self.mostrar_usuarios)
 
         self.view.btn_logout.configure(command=self.cerrar_sesion)
-        self.view.sidebar.establecer_accion_logo(self.mostrar_dashboard)
+        self.view.sidebar.establecer_accion_logo(self.actualizar_datos_desde_bd)
         self.view.marcar_nav("dashboard")
 
     def es_docente(self):
@@ -209,9 +209,32 @@ class DashboardController:
         except Exception:
             pass
 
-    def mostrar_dashboard(self):
-        """Regresa al panel principal sin recargarlo si ya está visible."""
-        if self._modulo_actual == "dashboard":
+    def actualizar_datos_desde_bd(self):
+        """Vuelve al panel y descarta los datos en caché de los módulos.
+
+        Se usa al pulsar el logo de la barra lateral: el panel se refresca de
+        inmediato y, al volver a abrir Convocatorias, Avisos/Materiales o
+        Usuarios, cada módulo consulta de nuevo la base de datos.
+        """
+        self._cancelar_cargas_pendientes()
+
+        for controlador in (
+            self.controller_convocatorias,
+            self.controller_avisos_mat,
+            self.controller_usuarios,
+        ):
+            if controlador is not None:
+                controlador._datos_cargados = False
+
+        self.mostrar_dashboard(forzar_recarga=True)
+
+    def mostrar_dashboard(self, forzar_recarga=False):
+        """Regresa al panel principal sin recargarlo si ya está visible.
+
+        Con ``forzar_recarga=True`` se consulta de nuevo la base de datos
+        aunque el panel ya esté en pantalla (lo usa el logo de la sidebar).
+        """
+        if self._modulo_actual == "dashboard" and not forzar_recarga:
             self.view.mostrar_pantalla_dashboard()
             self._desplazar_panel_al_inicio()
             return

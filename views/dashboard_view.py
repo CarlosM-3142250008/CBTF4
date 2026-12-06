@@ -17,6 +17,8 @@ from views.palette import (
 )
 from views.ui_utils import (
     COLOR_BORDE,
+    COLOR_ETIQUETA_NUEVO,
+    COLOR_ETIQUETA_NUEVO_TEXTO,
     COLOR_NUEVO,
     COLOR_PRIMARIO,
     COLOR_SECUNDARIO,
@@ -355,7 +357,8 @@ class DashboardView(ctk.CTkToplevel):
                 crear_badge(
                     top_line,
                     "NUEVO",
-                    color=COLOR_NUEVO,
+                    color=COLOR_ETIQUETA_NUEVO,
+                    text_color=COLOR_ETIQUETA_NUEVO_TEXTO,
                     ancho=60
                 ).grid(row=0, column=2, padx=(6, 0), sticky="e")
 
@@ -443,7 +446,8 @@ class DashboardView(ctk.CTkToplevel):
                 crear_badge(
                     top_line,
                     "NUEVO",
-                    color=COLOR_NUEVO,
+                    color=COLOR_ETIQUETA_NUEVO,
+                    text_color=COLOR_ETIQUETA_NUEVO_TEXTO,
                     ancho=60
                 ).grid(row=0, column=1, padx=(6, 0), sticky="e")
 

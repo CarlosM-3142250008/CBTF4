@@ -252,6 +252,12 @@ class LoginView(ctk.CTk):
             color_fondo=self.COLOR_CARD_BG,
             color_pista=self.COLOR_INPUT_BORDER,
             color_arco=self.COLOR_ACCENT,
+            # El fondo exterior evita que las esquinas se vean cuadradas
+            # sobre la tarjeta redondeada del formulario.
+            bg_color=self.COLOR_BG_RIGHT,
+            border_width=1,
+            border_color=self.COLOR_INPUT_BORDER,
+            corner_radius=26,
             texto="Validando credenciales",
             subtitulo="Verificando tus datos de acceso",
         )

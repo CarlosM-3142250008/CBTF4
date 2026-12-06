@@ -61,6 +61,9 @@ LOGO_ANILLO = 5      # halo blanco alrededor del emblema
 LOGO_SOMBRA = 4      # espacio para la sombra exterior
 LOGO_CENTRO_Y = 58
 LOGO_DURACION = 0.18
+# Espera silenciosa entre acciones del logo: evita refrescos encadenados
+# que puedan saturar la interfaz si se hace doble clic o varios seguidos.
+ESPERA_CLIC_LOGO = 5.0
 
 DURACION = 0.26          # segundos
 DURACION_PULSO = 0.22
@@ -181,6 +184,7 @@ class Sidebar(ctk.CTkFrame):
         self._logo_desde = float(LOGO_BASE)
         self._logo_hasta = float(LOGO_BASE)
         self._logo_encima = False
+        self._ultimo_clic_logo = None
         self.accion_logo = None
 
         self._crear_logo()
@@ -308,6 +312,15 @@ class Sidebar(ctk.CTkFrame):
         self.accion_logo = comando
 
     def _logo_click(self, evento=None):
+        ahora = time.monotonic()
+        if (
+            self._ultimo_clic_logo is not None
+            and ahora - self._ultimo_clic_logo < ESPERA_CLIC_LOGO
+        ):
+            # Bloqueo silencioso: el clic se descarta sin avisar al usuario.
+            return "break"
+
+        self._ultimo_clic_logo = ahora
         if callable(self.accion_logo):
             self.accion_logo()
         return "break"
