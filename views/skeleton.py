@@ -36,6 +36,34 @@ def _mezclar(color_a, color_b, t):
     return _rgb_a_hex(tuple(a[i] + (b[i] - a[i]) * t for i in range(3)))
 
 
+# La animación repite el mismo pulso cada ciclo. En vez de calcular senos y
+# conversiones de color en cada frame, se precalcula una paleta por tono y
+# solo se elige un índice.
+_PASOS_PALETA = 48
+_CACHE_PALETAS = {}
+
+
+def _paleta_pulso(base, brillo):
+    clave = (base, brillo)
+    paleta = _CACHE_PALETAS.get(clave)
+    if paleta is None:
+        paleta = [
+            _mezclar(
+                base,
+                brillo,
+                0.25
+                + (
+                    math.sin(2 * math.pi * indice / _PASOS_PALETA) + 1.0
+                )
+                / 2.0
+                * 0.75,
+            )
+            for indice in range(_PASOS_PALETA)
+        ]
+        _CACHE_PALETAS[clave] = paleta
+    return paleta
+
+
 class _AnimacionEsqueleto:
     """Cronómetro compartido por todos los bloques de un esqueleto."""
 
@@ -83,14 +111,29 @@ class _BaseEsqueleto(ctk.CTkFrame):
         self._fondo, self._base, self._brillo, self._borde = TONOS.get(
             tono, TONOS["neutro"]
         )
+        self._paleta = _paleta_pulso(self._base, self._brillo)
         self._barras = []
+        self._desfases = []
+        self._colores_barra = []
         self._animacion = _AnimacionEsqueleto(self)
 
     def _barra(self, parent, **kwargs):
         kwargs.setdefault("corner_radius", 6)
         kwargs.setdefault("fg_color", self._base)
         barra = ctk.CTkFrame(parent, **kwargs)
+        indice = len(self._barras)
         self._barras.append(barra)
+        # Cada barra conserva su desfase original de 0.42 rad entre sí.
+        desfase = int(
+            round(
+                indice
+                * 0.42
+                / (2 * math.pi)
+                * _PASOS_PALETA
+            )
+        ) % _PASOS_PALETA
+        self._desfases.append(desfase)
+        self._colores_barra.append(None)
         return barra
 
     def iniciar(self):
@@ -106,10 +149,16 @@ class _BaseEsqueleto(ctk.CTkFrame):
     def _animar_esqueleto(self, transcurrido):
         if not self._barras:
             return
+        paso = int(
+            transcurrido * 3.1 / (2 * math.pi) * _PASOS_PALETA
+        )
         for indice, barra in enumerate(self._barras):
-            fase = indice * 0.42
-            pulso = (math.sin(transcurrido * 3.1 + fase) + 1.0) / 2.0
-            color = _mezclar(self._base, self._brillo, 0.25 + pulso * 0.75)
+            color = self._paleta[
+                (paso + self._desfases[indice]) % _PASOS_PALETA
+            ]
+            if self._colores_barra[indice] == color:
+                continue
+            self._colores_barra[indice] = color
             try:
                 barra.configure(fg_color=color)
             except Exception:

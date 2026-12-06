@@ -1,6 +1,7 @@
 from datetime import datetime
 from tkinter import messagebox
 
+from controllers.carga_asincrona import CargaAsincrona
 from models.convocatoria_model import ConvocatoriaModel
 
 
@@ -13,6 +14,7 @@ class ConvocatoriasController:
         self._carga_after_id = None
         self._datos_cargados = False
         self._mostrando_alerta = False
+        self._carga_async = CargaAsincrona(self.view)
 
         self.view.puede_eliminar = self.es_admin
         self.view.puede_editar = self.es_admin
@@ -33,6 +35,7 @@ class ConvocatoriasController:
 
     def cargar_convocatorias(self):
         self._datos_cargados = False
+        self._carga_async.cancelar()
         if self._carga_after_id is not None:
             try:
                 self.view.after_cancel(self._carga_after_id)
@@ -50,11 +53,25 @@ class ConvocatoriasController:
         except Exception:
             return
 
-        academias = self.model.obtener_lista_academias()
-        self.view.actualizar_opciones_academias(academias)
+        self._carga_async.ejecutar(
+            self.model.obtener_datos_lista,
+            self._aplicar_convocatorias,
+        )
 
-        lista_activas = self.model.obtener_convocatorias()
-        lista_historia = self.model.obtener_historia_convocatorias()
+    def _aplicar_convocatorias(self, ok, datos):
+        try:
+            if not self.view.winfo_exists():
+                return
+        except Exception:
+            return
+
+        if ok:
+            academias, lista_activas, lista_historia = datos
+        else:
+            print(f"--> No se pudieron cargar las convocatorias: {datos}")
+            academias, lista_activas, lista_historia = [], [], []
+
+        self.view.actualizar_opciones_academias(academias)
         self.view.mostrar_convocatorias(lista_activas, lista_historia)
         self._datos_cargados = True
 

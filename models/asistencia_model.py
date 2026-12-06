@@ -32,70 +32,50 @@ class AsistenciaModel:
         if not fecha:
             return False
 
-        if id_sesion:
-            query = """
-                SELECT 1
-                FROM "CBTF".convocatorias
-                WHERE DATE(fecha_hora_inicio) = %s AND id_convocatoria = %s
-                LIMIT 1;
-            """
-            if self.db.ejecutar_consulta(query, (fecha, id_sesion)):
-                return True
-
-        query_dia = """
+        # La consulta original comprobaba primero la sesión concreta y, si no
+        # existía, cualquier convocatoria del día. El resultado final es el
+        # mismo que preguntar una sola vez por el día, sin el viaje extra.
+        query = """
             SELECT 1
             FROM "CBTF".convocatorias
             WHERE DATE(fecha_hora_inicio) = %s
             LIMIT 1;
         """
-        return bool(self.db.ejecutar_consulta(query_dia, (fecha,)))
+        return bool(self.db.ejecutar_consulta(query, (fecha,)))
 
     def obtener_fechas_calendario(self, id_sesion=None):
         fechas_academia = set()
         fechas_asistencia = set()
 
-        filas_conv = (
-            self.db.ejecutar_consulta(
-                """
-                SELECT DISTINCT DATE(fecha_hora_inicio) AS fecha_conv
-                FROM "CBTF".convocatorias;
-                """
-            )
-            or []
-        )
-        for fila in filas_conv:
-            val = fila.get("fecha_conv") if isinstance(fila, dict) else fila[0]
-            fecha_norm = self._normalizar_fecha(val)
-            if fecha_norm:
-                fechas_academia.add(fecha_norm)
-
         if id_sesion:
-            filas_asist = (
-                self.db.ejecutar_consulta(
-                    """
-                    SELECT DISTINCT fecha
-                    FROM "CBTF".asistencias
-                    WHERE id_sesion = %s;
-                    """,
-                    (id_sesion,),
-                )
-                or []
-            )
+            query = """
+                SELECT 'academia' AS origen, DATE(fecha_hora_inicio) AS fecha
+                FROM "CBTF".convocatorias
+                UNION
+                SELECT 'asistencia' AS origen, fecha
+                FROM "CBTF".asistencias
+                WHERE id_sesion = %s;
+            """
+            filas = self.db.ejecutar_consulta(query, (id_sesion,)) or []
         else:
-            filas_asist = (
-                self.db.ejecutar_consulta(
-                    """
-                    SELECT DISTINCT fecha
-                    FROM "CBTF".asistencias;
-                    """
-                )
-                or []
-            )
+            query = """
+                SELECT 'academia' AS origen, DATE(fecha_hora_inicio) AS fecha
+                FROM "CBTF".convocatorias
+                UNION
+                SELECT 'asistencia' AS origen, fecha
+                FROM "CBTF".asistencias;
+            """
+            filas = self.db.ejecutar_consulta(query) or []
 
-        for fila in filas_asist:
-            val = fila.get("fecha") if isinstance(fila, dict) else fila[0]
+        for fila in filas:
+            val = fila.get("fecha") if isinstance(fila, dict) else fila[1]
             fecha_norm = self._normalizar_fecha(val)
-            if fecha_norm:
+            if not fecha_norm:
+                continue
+            origen = fila.get("origen") if isinstance(fila, dict) else fila[0]
+            if origen == "academia":
+                fechas_academia.add(fecha_norm)
+            else:
                 fechas_asistencia.add(fecha_norm)
 
         return {
@@ -150,27 +130,59 @@ class AsistenciaModel:
         return mapa
 
     def obtener_docentes_con_asistencia(self, id_sesion, fecha, momento):
-        docentes = self.obtener_docentes()
-        asistencias = self.obtener_asistencias_dia(id_sesion, fecha, momento)
+        if id_sesion:
+            filtro_sesion = "AND a.id_sesion = %s"
+            params = (fecha, momento, id_sesion)
+        else:
+            filtro_sesion = ""
+            params = (fecha, momento)
+
+        # Un solo viaje: se traen los docentes y, por cada uno, su último
+        # registro del momento. El LATERAL reproduce el comportamiento del
+        # mapa anterior (la fila de id_asistencia más alta prevalece).
+        query = f"""
+            SELECT u.id_usuario AS id,
+                   CONCAT(u.nombre, ' ', u.ape_pat) AS nombre,
+                   ult.estatus, ult.minutos_retardo, ult.motivo_justificacion
+            FROM "CBTF".usuarios u
+            LEFT JOIN LATERAL (
+                SELECT a.estatus, a.minutos_retardo, a.motivo_justificacion
+                FROM "CBTF".asistencias a
+                WHERE a.id_usuario = u.id_usuario
+                  AND a.fecha = %s
+                  AND a.momento = %s
+                  {filtro_sesion}
+                ORDER BY a.id_asistencia DESC
+                LIMIT 1
+            ) ult ON TRUE
+            ORDER BY u.id_usuario ASC;
+        """
 
         resultado = []
-        for prof in docentes:
-            prof_id = prof["id"]
-            reg = asistencias.get(prof_id)
-            estatus = reg["estatus"] if reg else "Presente"
+        for fila in self.db.ejecutar_consulta(query, params) or []:
+            tiene_registro = fila.get("estatus") is not None
+            estatus = fila.get("estatus") or "Presente"
             es_retardo = estatus == "Retardo"
             con_motivo = estatus in ("Retardo", "Justificado")
-            minutos = reg["minutos_retardo"] if (reg and es_retardo) else 0
-            motivo = reg["motivo_justificacion"] if (reg and con_motivo) else "Sin motivo"
+            minutos = (
+                int(fila.get("minutos_retardo") or 0)
+                if (tiene_registro and es_retardo)
+                else 0
+            )
+            motivo = (
+                fila.get("motivo_justificacion") or "Sin motivo"
+                if (tiene_registro and con_motivo)
+                else "Sin motivo"
+            )
 
             resultado.append(
                 {
-                    "id": prof_id,
-                    "nombre": prof["nombre"],
+                    "id": fila.get("id"),
+                    "nombre": fila.get("nombre"),
                     "estatus": estatus,
                     "minutos_retardo": minutos,
                     "motivo_justificacion": motivo,
-                    "tiene_registro": reg is not None,
+                    "tiene_registro": tiene_registro,
                 }
             )
         return resultado
@@ -278,173 +290,186 @@ class AsistenciaModel:
         if not fecha or not nombre_archivo or not enlace_drive:
             return None
 
-        conexion = self.db.get_connection()
-        if not conexion:
-            return None
-
-        try:
-            with conexion.cursor() as cursor:
-                if id_sesion:
-                    cursor.execute(
-                        """
-                        INSERT INTO "CBTF".reportes_asistencia_drive
-                            (id_sesion, fecha, nombre_archivo, enlace_drive)
-                        VALUES (%s, %s, %s, %s)
-                        ON CONFLICT (id_sesion, fecha) DO NOTHING
-                        RETURNING id_sesion, fecha, nombre_archivo,
-                                  enlace_drive, subido_en;
-                        """,
-                        (id_sesion, fecha, nombre_archivo, enlace_drive),
-                    )
-                    fila = cursor.fetchone()
-                    if fila is None:
-                        cursor.execute(
-                            """
-                            SELECT id_sesion, fecha, nombre_archivo,
-                                   enlace_drive, subido_en
-                            FROM "CBTF".reportes_asistencia_drive
-                            WHERE id_sesion = %s AND fecha = %s
-                            LIMIT 1;
-                            """,
-                            (id_sesion, fecha),
-                        )
-                        fila = cursor.fetchone()
-                else:
-                    # PostgreSQL permite varios NULL en una restricción
-                    # única; se comprueba manualmente para no duplicar los
-                    # reportes generales de una misma fecha.
+        def operacion(cursor):
+            if id_sesion:
+                cursor.execute(
+                    """
+                    INSERT INTO "CBTF".reportes_asistencia_drive
+                        (id_sesion, fecha, nombre_archivo, enlace_drive)
+                    VALUES (%s, %s, %s, %s)
+                    ON CONFLICT (id_sesion, fecha) DO NOTHING
+                    RETURNING id_sesion, fecha, nombre_archivo,
+                              enlace_drive, subido_en;
+                    """,
+                    (id_sesion, fecha, nombre_archivo, enlace_drive),
+                )
+                fila = cursor.fetchone()
+                if fila is None:
                     cursor.execute(
                         """
                         SELECT id_sesion, fecha, nombre_archivo,
                                enlace_drive, subido_en
                         FROM "CBTF".reportes_asistencia_drive
-                        WHERE id_sesion IS NULL AND fecha = %s
-                        LIMIT 1
-                        FOR UPDATE;
+                        WHERE id_sesion = %s AND fecha = %s
+                        LIMIT 1;
                         """,
-                        (fecha,),
+                        (id_sesion, fecha),
                     )
                     fila = cursor.fetchone()
-                    if fila is None:
-                        cursor.execute(
-                            """
-                            INSERT INTO "CBTF".reportes_asistencia_drive
-                                (id_sesion, fecha, nombre_archivo, enlace_drive)
-                            VALUES (NULL, %s, %s, %s)
-                            RETURNING id_sesion, fecha, nombre_archivo,
-                                      enlace_drive, subido_en;
-                            """,
-                            (fecha, nombre_archivo, enlace_drive),
-                        )
-                        fila = cursor.fetchone()
+            else:
+                # PostgreSQL permite varios NULL en una restricción
+                # única; se comprueba manualmente para no duplicar los
+                # reportes generales de una misma fecha.
+                cursor.execute(
+                    """
+                    SELECT id_sesion, fecha, nombre_archivo,
+                           enlace_drive, subido_en
+                    FROM "CBTF".reportes_asistencia_drive
+                    WHERE id_sesion IS NULL AND fecha = %s
+                    LIMIT 1
+                    FOR UPDATE;
+                    """,
+                    (fecha,),
+                )
+                fila = cursor.fetchone()
+                if fila is None:
+                    cursor.execute(
+                        """
+                        INSERT INTO "CBTF".reportes_asistencia_drive
+                            (id_sesion, fecha, nombre_archivo, enlace_drive)
+                        VALUES (NULL, %s, %s, %s)
+                        RETURNING id_sesion, fecha, nombre_archivo,
+                                  enlace_drive, subido_en;
+                        """,
+                        (fecha, nombre_archivo, enlace_drive),
+                    )
+                    fila = cursor.fetchone()
+            return fila
 
-            conexion.commit()
-        except Exception as e:
-            print(f"--> Error al registrar el reporte en BD: {e}")
-            try:
-                conexion.rollback()
-            except Exception:
-                pass
-            return None
-        finally:
-            conexion.close()
-
+        fila = self.db.ejecutar_transaccion(operacion)
         if not fila:
             return None
         return {
-            "id_sesion": fila[0],
-            "fecha": fila[1],
-            "nombre_archivo": fila[2],
-            "enlace_drive": fila[3],
-            "subido_en": fila[4],
+            "id_sesion": fila["id_sesion"],
+            "fecha": fila["fecha"],
+            "nombre_archivo": fila["nombre_archivo"],
+            "enlace_drive": fila["enlace_drive"],
+            "subido_en": fila["subido_en"],
         }
 
     def guardar_asistencias(self, registros, id_sesion, fecha, momento="Inicio de Sesión"):
         if not id_sesion or not registros:
             return 0
 
-        conexion = self.db.get_connection()
-        if not conexion:
-            return 0
+        ids = [int(id_usuario) for id_usuario in registros]
 
-        guardados = 0
-        try:
-            with conexion.cursor() as cursor:
+        def operacion(cursor):
+            # Una sola consulta trae el máximo id y los registros que ya
+            # existen para este momento de la sesión.
+            cursor.execute(
+                """
+                WITH limites AS (
+                    SELECT COALESCE(MAX(id_asistencia), 0) AS max_id
+                    FROM "CBTF".asistencias
+                )
+                SELECT l.max_id, a.id_usuario, a.id_asistencia
+                FROM limites l
+                LEFT JOIN "CBTF".asistencias a
+                    ON a.id_sesion = %s
+                   AND a.momento = %s
+                   AND a.id_usuario = ANY(%s)
+                ORDER BY a.id_asistencia;
+                """,
+                (id_sesion, momento, ids),
+            )
+            filas = cursor.fetchall()
+            max_id = int(filas[0]["max_id"] or 0) if filas else 0
+            existentes = {}
+            for fila in filas:
+                if fila["id_usuario"] is not None:
+                    existentes.setdefault(
+                        fila["id_usuario"], fila["id_asistencia"]
+                    )
+
+            actualizaciones = []
+            nuevos = []
+            for id_usuario, info in registros.items():
+                estado = info["estado"]
+                minutos = info["minutos"] if estado == "Retardo" else 0
+                motivo = (
+                    info["motivo"]
+                    if estado in ("Retardo", "Justificado")
+                    else "Sin motivo"
+                )
+
+                if id_usuario in existentes:
+                    actualizaciones.append(
+                        (
+                            existentes[id_usuario],
+                            fecha,
+                            estado,
+                            minutos,
+                            motivo,
+                        )
+                    )
+                else:
+                    max_id += 1
+                    nuevos.append(
+                        (
+                            max_id,
+                            id_sesion,
+                            id_usuario,
+                            fecha,
+                            estado,
+                            momento,
+                            minutos,
+                            motivo,
+                        )
+                    )
+
+            if actualizaciones:
+                valores = ", ".join(
+                    ["(%s, %s, %s, %s, %s)"] * len(actualizaciones)
+                )
+                params = [valor for fila in actualizaciones for valor in fila]
                 cursor.execute(
-                    'SELECT COALESCE(MAX(id_asistencia), 0) AS max_id FROM "CBTF".asistencias;'
-                )
-                res_max = cursor.fetchone()
-                max_id = int(
-                    res_max["max_id"] if isinstance(res_max, dict) else res_max[0]
-                )
-
-                for id_usuario, info in registros.items():
-                    estado = info["estado"]
-                    minutos = info["minutos"] if estado == "Retardo" else 0
-                    motivo = (
-                        info["motivo"]
-                        if estado in ("Retardo", "Justificado")
-                        else "Sin motivo"
+                    f"""
+                    UPDATE "CBTF".asistencias AS a
+                    SET fecha = v.fecha::date,
+                        estatus = v.estatus,
+                        minutos_retardo = v.minutos::int,
+                        motivo_justificacion = v.motivo
+                    FROM (VALUES {valores}) AS v(
+                        id_asistencia, fecha, estatus, minutos, motivo
                     )
+                    WHERE a.id_asistencia = v.id_asistencia;
+                    """,
+                    params,
+                )
 
-                    cursor.execute(
-                        """
-                        SELECT id_asistencia
-                        FROM "CBTF".asistencias
-                        WHERE id_sesion = %s AND id_usuario = %s AND momento = %s;
-                        """,
-                        (id_sesion, id_usuario, momento),
+            if nuevos:
+                valores = ", ".join(
+                    ["(%s, %s, %s, %s, %s, %s, %s, %s)"] * len(nuevos)
+                )
+                params = [valor for fila in nuevos for valor in fila]
+                cursor.execute(
+                    f"""
+                    INSERT INTO "CBTF".asistencias (
+                        id_asistencia, id_sesion, id_usuario, fecha,
+                        estatus, momento, minutos_retardo, motivo_justificacion
                     )
-                    existente = cursor.fetchone()
+                    SELECT v.id_asistencia, v.id_sesion, v.id_usuario,
+                           v.fecha::date, v.estatus, v.momento,
+                           v.minutos::int, v.motivo
+                    FROM (VALUES {valores}) AS v(
+                        id_asistencia, id_sesion, id_usuario, fecha,
+                        estatus, momento, minutos, motivo
+                    );
+                    """,
+                    params,
+                )
 
-                    if existente:
-                        id_asist = (
-                            existente["id_asistencia"]
-                            if isinstance(existente, dict)
-                            else existente[0]
-                        )
-                        cursor.execute(
-                            """
-                            UPDATE "CBTF".asistencias
-                            SET fecha = %s,
-                                estatus = %s,
-                                minutos_retardo = %s,
-                                motivo_justificacion = %s
-                            WHERE id_asistencia = %s;
-                            """,
-                            (fecha, estado, minutos, motivo, id_asist),
-                        )
-                    else:
-                        max_id += 1
-                        cursor.execute(
-                            """
-                            INSERT INTO "CBTF".asistencias (
-                                id_asistencia, id_sesion, id_usuario, fecha,
-                                estatus, momento, minutos_retardo, motivo_justificacion
-                            )
-                            VALUES (%s, %s, %s, %s, %s, %s, %s, %s);
-                            """,
-                            (
-                                max_id,
-                                id_sesion,
-                                id_usuario,
-                                fecha,
-                                estado,
-                                momento,
-                                minutos,
-                                motivo,
-                            ),
-                        )
-                    guardados += 1
+            return len(registros)
 
-            conexion.commit()
-            return guardados
-        except Exception as e:
-            print(f"--> Error al guardar asistencias en BD: {e}")
-            try:
-                conexion.rollback()
-            except Exception:
-                pass
-            return 0
-        finally:
-            conexion.close()
+        resultado = self.db.ejecutar_transaccion(operacion)
+        return int(resultado) if resultado else 0

@@ -3,6 +3,7 @@ import shutil
 from datetime import datetime
 from tkinter import messagebox
 
+from controllers.carga_asincrona import CargaAsincrona
 from models.avisos_materiales_model import AvisosMaterialesModel
 from models.convocatoria_model import ConvocatoriaModel
 from views.dialogos import confirmar_eliminacion
@@ -27,6 +28,7 @@ class AvisosMaterialesController:
         self.material_en_edicion = None
         self._carga_after_id = None
         self._datos_cargados = False
+        self._carga_async = CargaAsincrona(self.view)
         # Evita que un doble clic abra dos confirmaciones de borrado.
         self._eliminacion_en_curso = False
 
@@ -50,6 +52,7 @@ class AvisosMaterialesController:
     def cargar_datos(self):
         """Dibuja los esqueletos y luego carga avisos y materiales."""
         self._datos_cargados = False
+        self._carga_async.cancelar()
         if self._carga_after_id is not None:
             try:
                 self.view.after_cancel(self._carga_after_id)
@@ -66,16 +69,31 @@ class AvisosMaterialesController:
         except Exception:
             return
 
+        self._carga_async.ejecutar(
+            self.model.obtener_datos_completos,
+            self._aplicar_datos,
+        )
+
+    def _aplicar_datos(self, ok, datos):
+        try:
+            if not self.view.winfo_exists():
+                return
+        except Exception:
+            return
+
+        if ok:
+            academias, avisos, materiales = datos
+        else:
+            print(f"--> No se pudieron cargar avisos y materiales: {datos}")
+            academias, avisos, materiales = [], [], []
+
         # Catálogo de academias con su id para guardar el destinatario real
-        academias = self.conv_model.obtener_academias_con_id()
         self.mapa_academias = {
-            a['nombre_academia']: a['id_academia'] for a in academias
+            a['nombre_academia']: a['id_academia'] for a in (academias or [])
         }
         self.view.actualizar_academias_dinamicas(list(self.mapa_academias.keys()))
 
         # Avisos y materiales ordenados por fecha de publicación
-        avisos = self.model.obtener_avisos()
-        materiales = self.model.obtener_materiales()
         self.view.mostrar_avisos(avisos)
         self.view.mostrar_materiales(materiales)
         self._datos_cargados = True

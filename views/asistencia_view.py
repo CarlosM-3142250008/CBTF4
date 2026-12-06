@@ -100,6 +100,9 @@ class AsistenciaView(ctk.CTkFrame):
 
         self.dict_widgets_estado = {}
         self._botones_calendario = []
+        # Estado ya aplicado a cada celda: permite saltar los repintados que
+        # no cambian nada al mover el calendario entre meses.
+        self._estado_calendario = []
         self._datos_cargados = False
 
         self.scroll_principal = ctk.CTkScrollableFrame(self, fg_color="transparent")
@@ -176,7 +179,7 @@ class AsistenciaView(ctk.CTkFrame):
         )
         self.btn_abrir_reporte.grid(row=0, column=2, sticky="e")
 
-        self._renderizar_calendario(forzar=True)
+        self._renderizar_calendario()
 
     def establecer_estado_reporte(self, nombre_archivo, enlace, ya_subido=False):
         self._ultimo_reporte_enlace = enlace
@@ -326,6 +329,86 @@ class AsistenciaView(ctk.CTkFrame):
         )
         self.lbl_fecha_activa.grid(row=0, column=0, padx=12, pady=8, sticky="w")
 
+    def _configuracion_celda(self, dia_num, fecha_celda, hoy, hoy_str, sel_str):
+        """Opciones visuales exactas de una celda del calendario."""
+        if dia_num == 0:
+            return (
+                {
+                    "text": "",
+                    "state": "disabled",
+                    "fg_color": "#F7F8F2",
+                    "hover_color": "#F7F8F2",
+                    "text_color": "#C7CBB8",
+                    "text_color_disabled": "#C7CBB8",
+                    "border_width": 0,
+                    "command": None,
+                },
+                "vacio",
+            )
+
+        fecha_str = fecha_celda.strftime("%Y-%m-%d")
+        es_academia = fecha_str in self.fechas_academia
+        habilitado = (
+            (fecha_str in self.fechas_reunion)
+            or es_academia
+            or (fecha_str == hoy_str)
+            or (fecha_celda < hoy)
+        )
+        comando = lambda f=fecha_celda: self._seleccionar_dia(f)
+
+        if fecha_str == sel_str:
+            clase = "seleccionado_academia" if es_academia else "seleccionado"
+            opciones = {
+                "text": str(dia_num),
+                "state": "normal",
+                "fg_color": COLOR_PRIMARIO,
+                "hover_color": COLOR_PRIMARIO_HOVER,
+                "text_color": TEXTO_INVERSO,
+                "border_width": 2 if es_academia else 0,
+                "border_color": (
+                    COLOR_ACADEMIA_BORDE if es_academia else COLOR_PRIMARIO
+                ),
+                "command": comando,
+            }
+        elif es_academia:
+            clase = "academia"
+            opciones = {
+                "text": str(dia_num),
+                "state": "normal",
+                "fg_color": COLOR_ACADEMIA_BG,
+                "hover_color": COLOR_ACADEMIA_HOVER,
+                "text_color": COLOR_ACADEMIA_TEXTO,
+                "border_width": 1,
+                "border_color": COLOR_ACADEMIA_BORDE,
+                "command": comando,
+            }
+        elif habilitado:
+            clase = "habilitado"
+            opciones = {
+                "text": str(dia_num),
+                "state": "normal",
+                "fg_color": COLOR_EDITAR_FONDO,
+                "hover_color": "#DCE2CF",
+                "text_color": COLOR_PRIMARIO,
+                "border_width": 1,
+                "border_color": "#C9D1BC",
+                "command": comando,
+            }
+        else:
+            clase = "deshabilitado"
+            opciones = {
+                "text": str(dia_num),
+                "state": "disabled",
+                "fg_color": "#EEF0E7",
+                "hover_color": "#EEF0E7",
+                "text_color": "#A9B29F",
+                "text_color_disabled": "#A9B29F",
+                "border_width": 0,
+                "command": None,
+            }
+
+        return opciones, clase
+
     def _construir_tablero_calendario(self):
         col_der = ctk.CTkFrame(
             self.frame_tablero,
@@ -402,20 +485,55 @@ class AsistenciaView(ctk.CTkFrame):
                 text_color=COLOR_TEXTO_SUAVE,
             ).grid(row=0, column=idx, padx=2, pady=(0, 2))
 
-        for fila in range(1, 7):
+        hoy = date.today()
+        hoy_str = hoy.strftime("%Y-%m-%d")
+        sel_str = self.fecha_seleccionada.strftime("%Y-%m-%d")
+        semanas = calendar.monthcalendar(self.anio_visible, self.mes_visible)
+        while len(semanas) < 6:
+            semanas.append([0] * 7)
+
+        for fila in range(6):
             fila_botones = []
+            estado_fila = []
             for col in range(7):
+                dia_num = semanas[fila][col]
+                fecha_celda = (
+                    date(self.anio_visible, self.mes_visible, dia_num)
+                    if dia_num
+                    else None
+                )
+                opciones, clase = self._configuracion_celda(
+                    dia_num, fecha_celda, hoy, hoy_str, sel_str
+                )
                 btn = ctk.CTkButton(
                     self.grid_dias,
-                    text="",
                     width=34,
                     height=25,
                     corner_radius=7,
                     font=fuente_dato(10),
+                    **opciones,
                 )
-                btn.grid(row=fila, column=col, padx=2, pady=2)
+                btn.grid(row=fila + 1, column=col, padx=2, pady=2)
                 fila_botones.append(btn)
+                estado_fila.append(
+                    (clase, str(dia_num) if dia_num else "", fecha_celda)
+                )
             self._botones_calendario.append(fila_botones)
+            self._estado_calendario.append(estado_fila)
+
+        self.lbl_mes_anio.configure(
+            text=f"{MESES_ES[self.mes_visible]} {self.anio_visible}"
+        )
+        # La primera pasada ya quedó aplicada al crear los botones; esta firma
+        # evita que el controlador los repinte otra vez al entrar al módulo.
+        self._firma_calendario = (
+            self.anio_visible,
+            self.mes_visible,
+            sel_str,
+            hoy_str,
+            frozenset(self.fechas_reunion),
+            frozenset(self.fechas_academia),
+        )
 
         leyenda = ctk.CTkFrame(col_der, fg_color="transparent")
         leyenda.grid(row=2, column=0, padx=10, pady=(4, 8), sticky="w")
@@ -535,74 +653,39 @@ class AsistenciaView(ctk.CTkFrame):
             for c in range(7):
                 dia_num = semanas[r][c]
                 btn = self._botones_calendario[r][c]
+                fecha_celda = (
+                    date(self.anio_visible, self.mes_visible, dia_num)
+                    if dia_num
+                    else None
+                )
+                opciones, clase = self._configuracion_celda(
+                    dia_num, fecha_celda, hoy, hoy_str, sel_str
+                )
+                nuevo_estado = (
+                    clase,
+                    str(dia_num) if dia_num else "",
+                    fecha_celda,
+                )
+                anterior = self._estado_calendario[r][c]
 
-                if dia_num == 0:
-                    btn.configure(
-                        text="",
-                        state="disabled",
-                        fg_color="#F7F8F2",
-                        hover_color="#F7F8F2",
-                        text_color="#C7CBB8",
-                        text_color_disabled="#C7CBB8",
-                        border_width=0,
-                        command=None,
-                    )
+                if nuevo_estado == anterior:
                     continue
 
-                fecha_celda = date(self.anio_visible, self.mes_visible, dia_num)
-                fecha_str = fecha_celda.strftime("%Y-%m-%d")
-                es_academia = fecha_str in self.fechas_academia
-                habilitado = (
-                    (fecha_str in self.fechas_reunion)
-                    or es_academia
-                    or (fecha_str == hoy_str)
-                    or (fecha_celda < hoy)
-                )
-
-                if fecha_str == sel_str:
-                    btn.configure(
-                        text=str(dia_num),
-                        state="normal",
-                        fg_color=COLOR_PRIMARIO,
-                        hover_color=COLOR_PRIMARIO_HOVER,
-                        text_color=TEXTO_INVERSO,
-                        border_width=2 if es_academia else 0,
-                        border_color=COLOR_ACADEMIA_BORDE if es_academia else COLOR_PRIMARIO,
-                        command=lambda f=fecha_celda: self._seleccionar_dia(f),
-                    )
-                elif es_academia:
-                    btn.configure(
-                        text=str(dia_num),
-                        state="normal",
-                        fg_color=COLOR_ACADEMIA_BG,
-                        hover_color=COLOR_ACADEMIA_HOVER,
-                        text_color=COLOR_ACADEMIA_TEXTO,
-                        border_width=1,
-                        border_color=COLOR_ACADEMIA_BORDE,
-                        command=lambda f=fecha_celda: self._seleccionar_dia(f),
-                    )
-                elif habilitado:
-                    btn.configure(
-                        text=str(dia_num),
-                        state="normal",
-                        fg_color=COLOR_EDITAR_FONDO,
-                        hover_color="#DCE2CF",
-                        text_color=COLOR_PRIMARIO,
-                        border_width=1,
-                        border_color="#C9D1BC",
-                        command=lambda f=fecha_celda: self._seleccionar_dia(f),
-                    )
+                if anterior is None or anterior[0] != clase:
+                    btn.configure(**opciones)
                 else:
-                    btn.configure(
-                        text=str(dia_num),
-                        state="disabled",
-                        fg_color="#EEF0E7",
-                        hover_color="#EEF0E7",
-                        text_color="#A9B29F",
-                        text_color_disabled="#A9B29F",
-                        border_width=0,
-                        command=None,
-                    )
+                    # Misma apariencia: solo cambian el día visible o la
+                    # fecha que selecciona el botón. No hace falta repintar
+                    # el fondo ni los bordes.
+                    cambios = {}
+                    if anterior[1] != nuevo_estado[1]:
+                        cambios["text"] = nuevo_estado[1]
+                    if anterior[2] != fecha_celda:
+                        cambios["command"] = opciones.get("command")
+                    if cambios:
+                        btn.configure(**cambios)
+
+                self._estado_calendario[r][c] = nuevo_estado
 
     def _seleccionar_dia(self, nueva_fecha):
         self.fecha_seleccionada = nueva_fecha

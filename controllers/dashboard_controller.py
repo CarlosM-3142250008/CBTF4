@@ -1,5 +1,6 @@
 from tkinter import messagebox
 
+from controllers.carga_asincrona import CargaAsincrona
 from models.dashboard_model import DashboardModel
 
 
@@ -41,6 +42,9 @@ class DashboardController:
         self._panel_after_id = None
         self._modulo_actual = "dashboard"
         self._datos_panel_cargados = False
+        # Las consultas del panel se ejecutan fuera del hilo de Tkinter para
+        # que los esqueletos sigan animándose y la ventana responda.
+        self._carga_panel = CargaAsincrona(self.view)
 
         # Cargar datos iniciales del Panel Principal
         self.cargar_datos_panel_principal()
@@ -148,6 +152,7 @@ class DashboardController:
                 pass
             self._panel_after_id = None
 
+        self._carga_panel.cancelar()
         self._datos_panel_cargados = False
         self.view.mostrar_cargando_panel()
         self._panel_after_id = self.view.after(50, self._cargar_datos_panel_principal)
@@ -160,10 +165,31 @@ class DashboardController:
         except Exception:
             return
 
-        kpis = self.model.obtener_kpis()
-        convocatorias = self.model.obtener_convocatorias_recientes()
-        avisos = self.model.obtener_avisos_recientes()
+        self._carga_panel.ejecutar(
+            self.model.obtener_datos_panel,
+            self._aplicar_datos_panel,
+        )
 
+    def _aplicar_datos_panel(self, ok, datos):
+        try:
+            if not self.view.winfo_exists():
+                return
+        except Exception:
+            return
+
+        if not ok:
+            print(f"--> No se pudieron cargar los datos del panel: {datos}")
+            datos = (
+                {
+                    "proxima_sesion": None,
+                    "avisos_pendientes": 0,
+                    "porcentaje_asistencia": "100%",
+                },
+                [],
+                [],
+            )
+
+        kpis, convocatorias, avisos = datos
         self.view.actualizar_kpis(kpis)
         self.view.mostrar_convocatorias(convocatorias)
         self.view.mostrar_avisos(avisos)
@@ -179,6 +205,9 @@ class DashboardController:
         ):
             if controlador is None or clave == excepto:
                 continue
+            carga_async = getattr(controlador, "_carga_async", None)
+            if carga_async is not None:
+                carga_async.cancelar()
             after_id = getattr(controlador, "_carga_after_id", None)
             if after_id is not None:
                 try:
@@ -187,12 +216,14 @@ class DashboardController:
                     pass
                 controlador._carga_after_id = None
 
-        if excepto != "dashboard" and self._panel_after_id is not None:
-            try:
-                self.view.after_cancel(self._panel_after_id)
-            except Exception:
-                pass
-            self._panel_after_id = None
+        if excepto != "dashboard":
+            self._carga_panel.cancelar()
+            if self._panel_after_id is not None:
+                try:
+                    self.view.after_cancel(self._panel_after_id)
+                except Exception:
+                    pass
+                self._panel_after_id = None
 
     def _programar_refresco_panel(self):
         """Refresca el panel sin esqueletos para no hacer parpadear el contenido."""

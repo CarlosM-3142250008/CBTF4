@@ -1,5 +1,6 @@
 from tkinter import messagebox
 
+from controllers.carga_asincrona import CargaAsincrona
 from models.insertar_usuarios_model import UsuarioGestionModel
 from views.dialogos import confirmar_eliminacion
 
@@ -14,6 +15,7 @@ class UsuariosController:
         self._carga_after_id = None
         self._datos_cargados = False
         self._usuario_editando = None
+        self._carga_async = CargaAsincrona(self.view)
         # Evita que un doble clic abra dos confirmaciones de borrado.
         self._eliminacion_en_curso = False
 
@@ -35,6 +37,7 @@ class UsuariosController:
 
     def cargar_usuarios(self):
         self._datos_cargados = False
+        self._carga_async.cancelar()
         if self._carga_after_id is not None:
             try:
                 self.view.after_cancel(self._carga_after_id)
@@ -50,8 +53,24 @@ class UsuariosController:
                 return
         except Exception:
             return
-        lista = self.model.obtener_todos_los_usuarios()
-        self.view.mostrar_usuarios(lista)
+
+        self._carga_async.ejecutar(
+            self.model.obtener_todos_los_usuarios,
+            self._aplicar_usuarios,
+        )
+
+    def _aplicar_usuarios(self, ok, datos):
+        try:
+            if not self.view.winfo_exists():
+                return
+        except Exception:
+            return
+
+        if not ok:
+            print(f"--> No se pudieron cargar los usuarios: {datos}")
+            datos = []
+
+        self.view.mostrar_usuarios(datos)
         self._datos_cargados = True
 
     def iniciar_edicion_usuario(self, usuario):
