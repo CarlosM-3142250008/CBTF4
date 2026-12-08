@@ -6,7 +6,7 @@ from tkinter import messagebox
 import customtkinter as ctk
 
 from views.dropdown import Dropdown
-from views.icons import VERDE, icono
+from views.icons import VERDE, icono, logo_drive
 from views.skeleton import SkeletonTabla
 from views.typography import (
     fuente,
@@ -163,7 +163,7 @@ class AsistenciaView(ctk.CTkFrame):
         self.btn_abrir_reporte = ctk.CTkButton(
             barra_inferior,
             text="  Abrir en Drive",
-            image=icono("external-link", 15, COLOR_PRIMARIO),
+            image=logo_drive(17) or icono("external-link", 15, COLOR_PRIMARIO),
             compound="left",
             fg_color=COLOR_EDITAR_FONDO,
             hover_color="#DCE2CF",

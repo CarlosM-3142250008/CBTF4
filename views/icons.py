@@ -23,6 +23,7 @@ from views.palette import (
 
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 ICONOS_DIR = os.path.join(BASE_DIR, "assets", "icons", "png")
+LOGO_DRIVE = os.path.join(BASE_DIR, "assets", "Google_Drive_logo.png")
 
 # Alias históricos: muchas vistas importan estos nombres. Se conservan para
 # no tocar su API, pero todos apuntan ya a la paleta institucional.
@@ -73,6 +74,35 @@ def icono(nombre, tamano=18, color=GRIS_OSCURO):
 
 def icono_existe(nombre):
     return os.path.isfile(os.path.join(ICONOS_DIR, f"{nombre}.png"))
+
+
+@lru_cache(maxsize=16)
+def logo_drive(tamano=18):
+    """Devuelve el logotipo de Google Drive recortado y ajustado al tamaño."""
+    if not os.path.isfile(LOGO_DRIVE):
+        return None
+
+    try:
+        original = Image.open(LOGO_DRIVE).convert("RGBA")
+    except Exception:
+        return None
+
+    caja = original.getbbox()
+    contenido = original.crop(caja) if caja else original
+    lado = int(tamano)
+    contenido.thumbnail((lado, lado), Image.Resampling.LANCZOS)
+
+    lienzo = Image.new("RGBA", (lado, lado), (0, 0, 0, 0))
+    lienzo.paste(
+        contenido,
+        ((lado - contenido.width) // 2, (lado - contenido.height) // 2),
+        contenido,
+    )
+    return ctk.CTkImage(
+        light_image=lienzo,
+        dark_image=lienzo,
+        size=(lado, lado),
+    )
 
 
 def icono_en_label(label, nombre, tamano=16, color=GRIS_OSCURO):
