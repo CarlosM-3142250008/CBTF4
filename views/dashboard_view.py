@@ -159,26 +159,21 @@ class DashboardView(ctk.CTkToplevel):
         self.sidebar.marcar_activo(clave)
 
     def _crear_tarjeta_kpi(self, columna, etiqueta, color, tamano):
-        """Tarjeta KPI con un riel de color que identifica su categoría."""
-        tarjeta = ctk.CTkFrame(self.scroll_content, fg_color="white", corner_radius=14)
+        """Tarjeta KPI con el color de su categoría en todo el fondo."""
+        tarjeta = ctk.CTkFrame(self.scroll_content, fg_color=color, corner_radius=14)
         tarjeta.grid(row=0, column=columna, padx=10, pady=10, sticky="ew")
-        tarjeta.grid_columnconfigure(1, weight=1)
-
-        riel = ctk.CTkFrame(
-            tarjeta, width=3, height=1, corner_radius=2, fg_color=color
-        )
-        riel.grid(row=0, column=0, rowspan=2, sticky="ns", padx=(16, 0), pady=14)
+        tarjeta.grid_columnconfigure(0, weight=1)
 
         ctk.CTkLabel(
             tarjeta, text=etiqueta, font=fuente_etiqueta(9),
-            text_color=COLOR_TEXTO_SUAVE, anchor="w"
-        ).grid(row=0, column=1, sticky="w", padx=(10, 16), pady=(15, 0))
+            text_color="#FFFFFF", anchor="w"
+        ).grid(row=0, column=0, sticky="w", padx=(20, 10), pady=(15, 0))
 
         valor = ctk.CTkLabel(
             tarjeta, text="--", font=fuente_numero(tamano),
-            text_color=color, anchor="w"
+            text_color="#FFFFFF", anchor="w"
         )
-        valor.grid(row=1, column=1, sticky="w", padx=(10, 16), pady=(2, 14))
+        valor.grid(row=1, column=0, sticky="w", padx=(20, 10), pady=(2, 14))
 
         icono_kpi = {
             0: "calendar-days",
@@ -190,12 +185,12 @@ class DashboardView(ctk.CTkToplevel):
                 tarjeta, text="", width=38, height=38,
                 image=icono(icono_kpi, 19, color),
                 fg_color=ACENTO_SUAVE, corner_radius=12,
-            ).grid(row=0, column=2, rowspan=2, padx=(0, 16), pady=14)
+            ).grid(row=0, column=1, rowspan=2, padx=(0, 20), pady=14)
 
         return tarjeta, valor
 
     def crear_seccion_kpis(self):
-        # Cada tarjeta conserva su color de categoría en el valor y en el riel.
+        # Cada tarjeta usa su color de categoría como superficie principal.
         self.card1, self.lbl_kpi_sesion = self._crear_tarjeta_kpi(
             0, "PRÓXIMA SESIÓN", "#3E5A3F", 21
         )
