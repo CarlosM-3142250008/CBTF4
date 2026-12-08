@@ -33,12 +33,15 @@ class LoginView(ctk.CTk):
         self.COLOR_ACCENT_HOVER = "#D8DBC9"
         self.COLOR_TEXT_MAIN = "#F5F6EF"
         self.COLOR_TEXT_MUTED = "#A7B29E"
-        self.COLOR_BORDER_FOCUS = "#C7CBB8"
+        self.COLOR_FOCO_NARANJA = "#E7A05A"
+        self.COLOR_FOCO_NARANJA_CLARO = "#F3BE82"
+        self.COLOR_FOCO_NARANJA_INICIO = "#A86228"
+        self.COLOR_BORDER_FOCUS = self.COLOR_FOCO_NARANJA
         self.COLOR_INPUT_BG = "#0F1F17"
-        self.COLOR_INPUT_FOCUS = "#23392C"
+        self.COLOR_INPUT_FOCUS = "#3A2814"
         self.COLOR_INPUT_BORDER = "#2C4638"
         self.COLOR_PLACEHOLDER = "#8C9A85"
-        self.COLOR_PLACEHOLDER_FOCUS = "#C7CBB8"
+        self.COLOR_PLACEHOLDER_FOCUS = "#F0C69A"
         self.COLOR_ERROR = "#E8B4AC"
 
         self.grid_rowconfigure(0, weight=1)
@@ -371,16 +374,68 @@ class LoginView(ctk.CTk):
             )
             lbl_logo.pack(pady=(0, 15))
 
+    @staticmethod
+    def _mezclar_colores(color_a, color_b, proporcion):
+        """Interpola dos colores hexadecimales para animar el borde."""
+        canales_a = [int(color_a[i:i + 2], 16) for i in (1, 3, 5)]
+        canales_b = [int(color_b[i:i + 2], 16) for i in (1, 3, 5)]
+        return "#%02X%02X%02X" % tuple(
+            round(a + (b - a) * proporcion)
+            for a, b in zip(canales_a, canales_b)
+        )
+
+    def _animar_borde_foco(self, entry_widget, token, paso=0, pasos=7):
+        """Enciende el borde naranja con una transición breve y suave."""
+        if getattr(entry_widget, "_foco_token", None) != token:
+            return
+        try:
+            if not entry_widget.winfo_exists():
+                return
+            avance = paso / pasos
+            suavizado = 1 - (1 - avance) ** 3
+            entry_widget.configure(
+                border_color=self._mezclar_colores(
+                    self.COLOR_FOCO_NARANJA_INICIO,
+                    self.COLOR_FOCO_NARANJA_CLARO,
+                    suavizado,
+                )
+            )
+        except Exception:
+            return
+
+        if paso < pasos:
+            entry_widget._foco_after = self.after(
+                18,
+                lambda: self._animar_borde_foco(
+                    entry_widget, token, paso + 1, pasos
+                ),
+            )
+
     def setup_focus_effects(self, entry_widget):
+        def cancelar_animacion():
+            pendiente = getattr(entry_widget, "_foco_after", None)
+            if pendiente is not None:
+                try:
+                    self.after_cancel(pendiente)
+                except Exception:
+                    pass
+                entry_widget._foco_after = None
+
         def on_focus_in(event):
+            token = getattr(entry_widget, "_foco_token", 0) + 1
+            entry_widget._foco_token = token
+            cancelar_animacion()
             entry_widget.configure(
                 border_width=2,
-                border_color=self.COLOR_BORDER_FOCUS,
+                border_color=self.COLOR_FOCO_NARANJA_INICIO,
                 fg_color=self.COLOR_INPUT_FOCUS,
                 placeholder_text_color=self.COLOR_PLACEHOLDER_FOCUS,
             )
+            self._animar_borde_foco(entry_widget, token)
 
         def on_focus_out(event):
+            entry_widget._foco_token = getattr(entry_widget, "_foco_token", 0) + 1
+            cancelar_animacion()
             entry_widget.configure(
                 border_width=0,
                 border_color=self.COLOR_INPUT_BORDER,
