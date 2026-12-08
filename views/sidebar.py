@@ -61,8 +61,11 @@ LOGO_ANILLO = 5      # halo blanco alrededor del emblema
 LOGO_SOMBRA = 4      # espacio para la sombra exterior
 LOGO_CENTRO_Y = 58
 LOGO_DURACION = 0.18
-# Espera silenciosa entre acciones del logo: evita refrescos encadenados
-# que puedan saturar la interfaz si se hace doble clic o varios seguidos.
+# El logo solo entra en espera si se detectan varios clics muy seguidos.
+# Un segundo clic normal sigue funcionando; al tercero dentro de la ventana
+# se activa la pausa silenciosa para no encadenar refrescos.
+VENTANA_CLICS_LOGO = 0.6
+CLICS_PARA_BLOQUEO_LOGO = 3
 ESPERA_CLIC_LOGO = 5.0
 
 DURACION = 0.26          # segundos
@@ -184,7 +187,8 @@ class Sidebar(ctk.CTkFrame):
         self._logo_desde = float(LOGO_BASE)
         self._logo_hasta = float(LOGO_BASE)
         self._logo_encima = False
-        self._ultimo_clic_logo = None
+        self._clics_logo = []
+        self._logo_bloqueado_hasta = 0.0
         self.accion_logo = None
 
         self._crear_logo()
@@ -313,14 +317,25 @@ class Sidebar(ctk.CTkFrame):
 
     def _logo_click(self, evento=None):
         ahora = time.monotonic()
-        if (
-            self._ultimo_clic_logo is not None
-            and ahora - self._ultimo_clic_logo < ESPERA_CLIC_LOGO
-        ):
+
+        if ahora < self._logo_bloqueado_hasta:
             # Bloqueo silencioso: el clic se descarta sin avisar al usuario.
             return "break"
 
-        self._ultimo_clic_logo = ahora
+        # Solo cuentan los clics dentro de la ventana corta; así un clic
+        # aislado (o un segundo clic normal) nunca activa la espera.
+        self._clics_logo = [
+            instante
+            for instante in self._clics_logo
+            if ahora - instante < VENTANA_CLICS_LOGO
+        ]
+        self._clics_logo.append(ahora)
+
+        if len(self._clics_logo) >= CLICS_PARA_BLOQUEO_LOGO:
+            self._clics_logo.clear()
+            self._logo_bloqueado_hasta = ahora + ESPERA_CLIC_LOGO
+            return "break"
+
         if callable(self.accion_logo):
             self.accion_logo()
         return "break"

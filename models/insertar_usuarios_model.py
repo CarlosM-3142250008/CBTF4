@@ -12,7 +12,8 @@ class UsuarioGestionModel:
     def obtener_todos_los_usuarios(self):
         """Consulta todos los usuarios registrados con el nombre de su rol."""
         query = """
-            SELECT u.id_usuario, u.nombre, u.ape_pat, u.ape_mat, u.usuario, r.rol
+            SELECT u.id_usuario, u.nombre, u.ape_pat, u.ape_mat, u.usuario,
+                   u.pass_hash, r.rol
             FROM "CBTF".usuarios u
             JOIN "CBTF".roles r ON u.id_rol = r.id_rol
             ORDER BY u.id_usuario DESC;

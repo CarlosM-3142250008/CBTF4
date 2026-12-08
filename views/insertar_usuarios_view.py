@@ -54,6 +54,7 @@ class UsuariosView(ctk.CTkFrame):
         # Permisos de administrador (los controla el DashboardController / UsuariosController)
         self.puede_eliminar = False
         self.puede_editar = False
+        self.puede_ver_password = False
         self.on_eliminar_usuario = None
         self.on_editar_usuario = None
         self.on_cancelar_edicion = None
@@ -146,7 +147,114 @@ class UsuariosView(ctk.CTkFrame):
         self.entry_ape_pat = campo("Ej. López", 0, 1, "APELLIDO PATERNO")
         self.entry_ape_mat = campo("Ej. Gómez", 2, 0, "APELLIDO MATERNO")
         self.entry_usuario = campo("Ej. mlopez", 2, 1, "USUARIO")
-        self.entry_password = campo("••••••••", 4, 0, "CONTRASEÑA", show="•")
+
+        self._campos_password = []
+
+        def boton_ojo(contenedor, al_mostrar, al_ocultar):
+            """Ojo que revela el texto solo mientras se mantiene presionado."""
+            boton = ctk.CTkButton(
+                contenedor,
+                text="",
+                image=icono("eye", 14, COLOR_PRIMARIO),
+                width=30,
+                height=28,
+                corner_radius=8,
+                fg_color="transparent",
+                hover_color=COLOR_EDITAR_FONDO,
+                border_width=0,
+            )
+            boton.bind("<ButtonPress-1>", lambda _evento: al_mostrar())
+            boton.bind("<ButtonRelease-1>", lambda _evento: al_ocultar())
+            boton.bind("<Leave>", lambda _evento: al_ocultar())
+            return boton
+
+        def campo_password(placeholder, fila, columna, tipo):
+            """Campo de contraseña con un ojo de mantener para ver."""
+            etiqueta(tipo, fila, columna)
+            contenedor = ctk.CTkFrame(campos, fg_color="transparent")
+            contenedor.grid(
+                row=fila + 1,
+                column=columna,
+                sticky="ew",
+                padx=margen(columna),
+                pady=(0, 2),
+            )
+            contenedor.grid_columnconfigure(0, weight=1)
+
+            entrada = ctk.CTkEntry(
+                contenedor,
+                placeholder_text=placeholder,
+                show="•",
+                fg_color=self.COLOR_ENTRY_BG,
+                border_color=self.COLOR_ENTRY_BORDER,
+                text_color=self.COLOR_TEXT_INSIDE,
+                placeholder_text_color=self.COLOR_PLACEHOLDER,
+                font=fuente(11),
+            )
+            entrada.grid(row=0, column=0, sticky="ew")
+
+            boton = boton_ojo(
+                contenedor,
+                lambda entrada=entrada: entrada.configure(show=""),
+                lambda entrada=entrada: entrada.configure(show="•"),
+            )
+            boton.grid(row=0, column=1, padx=(6, 0))
+
+            self._campos_password.append((entrada, boton))
+            return entrada
+
+        self.entry_password = campo_password("Contraseña", 4, 0, "CONTRASEÑA")
+        self.entry_password_confirmacion = campo_password(
+            "Repite contraseña", 6, 0, "CONFIRMAR CONTRASEÑA"
+        )
+        self.lbl_ayuda_password = ctk.CTkLabel(
+            campos,
+            text="Debe coincidir con la contraseña.",
+            font=fuente(9),
+            text_color=COLOR_TEXTO_SUAVE,
+        )
+        self.lbl_ayuda_password.grid(
+            row=7, column=1, sticky="w", padx=margen(1), pady=(6, 0)
+        )
+
+        # Contraseña actual: solo aparece en el apartado de edición.
+        self.lbl_password_actual_titulo = ctk.CTkLabel(
+            campos,
+            text="CONTRASEÑA ACTUAL",
+            font=fuente_etiqueta(9),
+            text_color=COLOR_TEXTO_SUAVE,
+        )
+        self.lbl_password_actual_titulo.grid(
+            row=6, column=1, sticky="w", padx=margen(1), pady=(10, 1)
+        )
+        self.lbl_password_actual_titulo.grid_remove()
+
+        self.frame_password_actual = ctk.CTkFrame(
+            campos, fg_color="transparent"
+        )
+        self.frame_password_actual.grid(
+            row=7, column=1, sticky="ew", padx=margen(1), pady=(0, 2)
+        )
+        self.frame_password_actual.grid_columnconfigure(0, weight=1)
+        self.frame_password_actual.grid_remove()
+
+        self.entry_password_actual = ctk.CTkEntry(
+            self.frame_password_actual,
+            show="•",
+            state="readonly",
+            fg_color=self.COLOR_ENTRY_BG,
+            border_color=self.COLOR_ENTRY_BORDER,
+            text_color=self.COLOR_TEXT_INSIDE,
+            font=fuente(11),
+        )
+        self.entry_password_actual.grid(row=0, column=0, sticky="ew")
+
+        self.btn_password_actual = boton_ojo(
+            self.frame_password_actual,
+            lambda: self.entry_password_actual.configure(show=""),
+            lambda: self.entry_password_actual.configure(show="•"),
+        )
+        self.btn_password_actual.grid(row=0, column=1, padx=(6, 0))
 
         etiqueta("ROL DEL USUARIO", 4, 1)
         self.combo_rol = Dropdown(
@@ -332,9 +440,12 @@ class UsuariosView(ctk.CTkFrame):
             image=icono("square-pen", 19, COLOR_PRIMARIO),
         )
         self.lbl_desc_form.configure(
-            text="Corrige datos o rol. Deja contraseña vacía para conservar la actual."
+            text="Corrige datos o rol. Deja ambas contraseñas vacías para conservar la actual."
         )
-        self.entry_password.configure(placeholder_text="Nueva contraseña (opcional)")
+        self.entry_password.configure(placeholder_text="Nueva contraseña")
+        self.entry_password_confirmacion.configure(
+            placeholder_text="Repite contraseña"
+        )
 
         self.btn_guardar.configure(
             text="  Guardar cambios",
@@ -354,6 +465,10 @@ class UsuariosView(ctk.CTkFrame):
             entrada.insert(0, valor)
 
         self.entry_password.delete(0, "end")
+        self.entry_password_confirmacion.delete(0, "end")
+        self._restablecer_ojos_password()
+        self._refrescar_placeholder_password()
+        self._cargar_password_actual(usuario)
 
         rol = usuario.get("rol") or "Docente"
         valores_rol = list(self.combo_rol.cget("values"))
@@ -379,7 +494,10 @@ class UsuariosView(ctk.CTkFrame):
         self.lbl_desc_form.configure(
             text="Completa los datos para crear una cuenta."
         )
-        self.entry_password.configure(placeholder_text="••••••••")
+        self.entry_password.configure(placeholder_text="Contraseña")
+        self.entry_password_confirmacion.configure(
+            placeholder_text="Repite contraseña"
+        )
 
         self.btn_guardar.configure(
             text="  Crear usuario",
@@ -388,7 +506,35 @@ class UsuariosView(ctk.CTkFrame):
             hover_color=COLOR_PRIMARIO_HOVER,
         )
         self.btn_cancelar_edicion.grid_remove()
+        self._limpiar_password_actual()
         self.limpiar_formulario()
+
+    def _cargar_password_actual(self, usuario):
+        """Muestra la contraseña actual únicamente en el apartado de edición."""
+        if not self.puede_ver_password:
+            self._limpiar_password_actual()
+            return
+
+        self.lbl_password_actual_titulo.grid()
+        self.frame_password_actual.grid()
+        self.lbl_ayuda_password.grid_remove()
+
+        self.entry_password_actual.configure(state="normal", show="•")
+        self.entry_password_actual.delete(0, "end")
+        self.entry_password_actual.insert(0, usuario.get("pass_hash") or "")
+        self.entry_password_actual.configure(state="readonly")
+
+    def _limpiar_password_actual(self):
+        """Oculta la contraseña actual al salir del modo de edición."""
+        if not hasattr(self, "entry_password_actual"):
+            return
+        self.lbl_password_actual_titulo.grid_remove()
+        self.frame_password_actual.grid_remove()
+        self.lbl_ayuda_password.grid()
+
+        self.entry_password_actual.configure(state="normal", show="•")
+        self.entry_password_actual.delete(0, "end")
+        self.entry_password_actual.configure(state="readonly")
 
     def obtener_datos_formulario(self):
         return {
@@ -397,8 +543,32 @@ class UsuariosView(ctk.CTkFrame):
             "ape_mat": self.entry_ape_mat.get().strip(),
             "usuario": self.entry_usuario.get().strip(),
             "password": self.entry_password.get().strip(),
+            "password_confirmacion": self.entry_password_confirmacion.get().strip(),
             "rol": self.combo_rol.get(),
         }
+
+    def _restablecer_ojos_password(self):
+        """Vuelve a ocultar los campos y su contraseña actual."""
+        for entrada, _boton in getattr(self, "_campos_password", []):
+            entrada.configure(show="•")
+        if hasattr(self, "entry_password_actual"):
+            self.entry_password_actual.configure(show="•")
+
+    def _refrescar_placeholder_password(self):
+        """Muestra el texto guía en los campos vacíos.
+
+        CustomTkinter solo reactiva el placeholder al perder el foco. Como
+        estos campos se limpian por código, se fuerza su mismo manejador.
+        """
+        for entrada, _boton in getattr(self, "_campos_password", []):
+            if entrada.get():
+                continue
+            if getattr(entrada, "_placeholder_text_active", False):
+                continue
+            try:
+                entrada._entry_focus_out()
+            except Exception:
+                pass
 
     def limpiar_formulario(self):
         self.entry_nombre.delete(0, "end")
@@ -406,6 +576,9 @@ class UsuariosView(ctk.CTkFrame):
         self.entry_ape_mat.delete(0, "end")
         self.entry_usuario.delete(0, "end")
         self.entry_password.delete(0, "end")
+        self.entry_password_confirmacion.delete(0, "end")
+        self._restablecer_ojos_password()
+        self._refrescar_placeholder_password()
 
     def mostrar_cargando(self):
         if self._datos_cargados:
@@ -506,6 +679,9 @@ class UsuariosView(ctk.CTkFrame):
 
     def mostrar_usuarios(self, lista):
         nueva = list(lista or [])
+        # La cuenta con sesión activa va siempre primero; el resto conserva
+        # el orden que entrega el controlador.
+        nueva.sort(key=lambda u: 0 if self._es_cuenta_actual(u) else 1)
         if self._datos_cargados and nueva == self._usuarios:
             return
 
@@ -644,7 +820,7 @@ class UsuariosView(ctk.CTkFrame):
         if es_cuenta_actual:
             ctk.CTkLabel(
                 footer,
-                text="  Tu cuenta (sesión activa)",
+                text="  Tu cuenta (activa)",
                 image=icono("circle-check", 13, COLOR_PRIMARIO),
                 compound="left",
                 font=fuente_etiqueta(9),

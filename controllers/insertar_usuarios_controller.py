@@ -27,6 +27,7 @@ class UsuariosController:
 
         self.view.puede_eliminar = self.es_admin
         self.view.puede_editar = self.es_admin
+        self.view.puede_ver_password = self.es_admin
         self.view.id_usuario_actual = self.id_usuario_actual
         self.view.usuario_actual = self.usuario_actual
         self.view.on_eliminar_usuario = self.eliminar_usuario
@@ -70,6 +71,18 @@ class UsuariosController:
             print(f"--> No se pudieron cargar los usuarios: {datos}")
             datos = []
 
+        # La contraseña solo viaja a la vista cuando la sesión es de
+        # administrador; así el resto de roles no puede leerla desde la UI.
+        if datos and not self.es_admin:
+            datos = [
+                {
+                    clave: valor
+                    for clave, valor in usuario.items()
+                    if clave != "pass_hash"
+                }
+                for usuario in datos
+            ]
+
         self.view.mostrar_usuarios(datos)
         self._datos_cargados = True
 
@@ -89,6 +102,37 @@ class UsuariosController:
         self._usuario_editando = None
         self.view.salir_modo_edicion()
 
+    def _validar_password(self, password, confirmacion, obligatoria):
+        """Comprueba que la contraseña y su confirmación sean idénticas.
+
+        En edición ambas pueden quedar vacías para conservar la contraseña
+        actual; en el alta la contraseña es obligatoria.
+        """
+        if not password and not confirmacion:
+            if not obligatoria:
+                return True
+            messagebox.showwarning(
+                "Campos vacíos",
+                "Por favor completa Nombre, Apellido Paterno, Usuario y Contraseña.",
+            )
+            return False
+
+        if not password or not confirmacion:
+            messagebox.showwarning(
+                "Confirma la contraseña",
+                "Escribe la contraseña en ambos campos para confirmarla.",
+            )
+            return False
+
+        if password != confirmacion:
+            messagebox.showerror(
+                "Las contraseñas no coinciden",
+                "La contraseña y su confirmación deben ser idénticas.",
+            )
+            return False
+
+        return True
+
     def guardar_usuario(self):
         if self._usuario_editando is not None:
             self._actualizar_usuario_existente()
@@ -96,11 +140,18 @@ class UsuariosController:
 
         datos = self.view.obtener_datos_formulario()
 
-        if not datos["nombre"] or not datos["ape_pat"] or not datos["usuario"] or not datos["password"]:
+        if not datos["nombre"] or not datos["ape_pat"] or not datos["usuario"]:
             messagebox.showwarning(
                 "Campos vacíos",
-                "Por favor completa Nombre, Apellido Paterno, Usuario y Contraseña.",
+                "Por favor completa Nombre, Apellido Paterno y Usuario.",
             )
+            return
+
+        if not self._validar_password(
+            datos["password"],
+            datos["password_confirmacion"],
+            obligatoria=True,
+        ):
             return
 
         if self.model.existe_nombre_usuario(datos["usuario"]):
@@ -141,6 +192,13 @@ class UsuariosController:
                 "Campos vacíos",
                 "Por favor completa Nombre, Apellido Paterno y Usuario.",
             )
+            return
+
+        if not self._validar_password(
+            datos["password"],
+            datos["password_confirmacion"],
+            obligatoria=False,
+        ):
             return
 
         if self.model.existe_nombre_usuario(datos["usuario"], excluir_id_usuario=id_usuario):
