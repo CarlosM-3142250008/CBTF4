@@ -9,8 +9,14 @@ class UsuarioGestionModel:
         query = 'SELECT id_rol, rol FROM "CBTF".roles ORDER BY id_rol ASC;'
         return self.db.ejecutar_consulta(query) or []
 
+    def _existe_rol(self, cursor, id_rol):
+        cursor.execute(
+            'SELECT 1 FROM "CBTF".roles WHERE id_rol = %s LIMIT 1;',
+            (id_rol,),
+        )
+        return cursor.fetchone() is not None
+
     def obtener_todos_los_usuarios(self):
-        """Consulta todos los usuarios registrados con el nombre de su rol."""
         query = """
             SELECT u.id_usuario, u.nombre, u.ape_pat, u.ape_mat, u.usuario,
                    u.pass_hash, r.rol
@@ -21,38 +27,106 @@ class UsuarioGestionModel:
         return self.db.ejecutar_consulta(query) or []
 
     def existe_nombre_usuario(self, usuario_str, excluir_id_usuario=None):
+        limpio = str(usuario_str or "").strip()
+        if not limpio:
+            return False
+
         if excluir_id_usuario is not None:
-            query = 'SELECT id_usuario FROM "CBTF".usuarios WHERE usuario = %s AND id_usuario <> %s;'
-            res = self.db.ejecutar_consulta(query, (usuario_str, excluir_id_usuario))
+            query = """
+                SELECT id_usuario
+                FROM "CBTF".usuarios
+                WHERE LOWER(usuario) = LOWER(%s)
+                  AND id_usuario <> %s
+                LIMIT 1;
+            """
+            res = self.db.ejecutar_consulta(query, (limpio, excluir_id_usuario))
         else:
-            query = 'SELECT id_usuario FROM "CBTF".usuarios WHERE usuario = %s;'
-            res = self.db.ejecutar_consulta(query, (usuario_str,))
-        return len(res) > 0 if res else False
+            query = """
+                SELECT id_usuario
+                FROM "CBTF".usuarios
+                WHERE LOWER(usuario) = LOWER(%s)
+                LIMIT 1;
+            """
+            res = self.db.ejecutar_consulta(query, (limpio,))
+        return bool(res)
 
     def registrar_usuario(self, nombre, ape_pat, ape_mat, usuario, pass_hash, id_rol):
+        nombre_limpio = str(nombre or "").strip()
+        pat_limpio = str(ape_pat or "").strip()
+        mat_limpio = str(ape_mat or "").strip()
+        usuario_limpio = str(usuario or "").strip()
+        pass_limpio = str(pass_hash or "")
+
+        if not nombre_limpio or not pat_limpio or not usuario_limpio or not pass_limpio or not id_rol:
+            return False
+
         def operacion(cursor):
-            # El id máximo se calcula dentro de la misma transacción del
-            # INSERT para que no compita con otra alta simultánea.
+            if not self._existe_rol(cursor, id_rol):
+                return False
+
+            cursor.execute(
+                """
+                SELECT 1
+                FROM "CBTF".usuarios
+                WHERE LOWER(usuario) = LOWER(%s)
+                LIMIT 1;
+                """,
+                (usuario_limpio,),
+            )
+            if cursor.fetchone() is not None:
+                return False
+
             cursor.execute(
                 'SELECT COALESCE(MAX(id_usuario), 0) + 1 AS next_id FROM "CBTF".usuarios;'
             )
             res_id = cursor.fetchone()
-            next_id = res_id['next_id']
+            next_id = res_id["next_id"] if isinstance(res_id, dict) else res_id[0]
 
             cursor.execute(
                 """
                 INSERT INTO "CBTF".usuarios (id_usuario, id_rol, nombre, ape_pat, ape_mat, pass_hash, usuario)
                 VALUES (%s, %s, %s, %s, %s, %s, %s);
                 """,
-                (next_id, id_rol, nombre, ape_pat, ape_mat, pass_hash, usuario),
+                (
+                    next_id,
+                    id_rol,
+                    nombre_limpio,
+                    pat_limpio,
+                    mat_limpio,
+                    pass_limpio,
+                    usuario_limpio,
+                ),
             )
             return True
 
         return bool(self.db.ejecutar_transaccion(operacion))
 
     def actualizar_usuario(self, id_usuario, nombre, ape_pat, ape_mat, usuario, id_rol, pass_hash=None):
-        """Actualiza los datos de un usuario existente; conserva su contraseña si pass_hash es None o vacío."""
+        nombre_limpio = str(nombre or "").strip()
+        pat_limpio = str(ape_pat or "").strip()
+        mat_limpio = str(ape_mat or "").strip()
+        usuario_limpio = str(usuario or "").strip()
+
+        if not id_usuario or not nombre_limpio or not pat_limpio or not usuario_limpio or not id_rol:
+            return False
+
         def operacion(cursor):
+            if not self._existe_rol(cursor, id_rol):
+                return False
+
+            cursor.execute(
+                """
+                SELECT 1
+                FROM "CBTF".usuarios
+                WHERE LOWER(usuario) = LOWER(%s)
+                  AND id_usuario <> %s
+                LIMIT 1;
+                """,
+                (usuario_limpio, id_usuario),
+            )
+            if cursor.fetchone() is not None:
+                return False
+
             if pass_hash:
                 query_update = """
                     UPDATE "CBTF".usuarios
@@ -64,7 +138,15 @@ class UsuarioGestionModel:
                         pass_hash = %s
                     WHERE id_usuario = %s;
                 """
-                params = (nombre, ape_pat, ape_mat, usuario, id_rol, pass_hash, id_usuario)
+                params = (
+                    nombre_limpio,
+                    pat_limpio,
+                    mat_limpio,
+                    usuario_limpio,
+                    id_rol,
+                    str(pass_hash),
+                    id_usuario,
+                )
             else:
                 query_update = """
                     UPDATE "CBTF".usuarios
@@ -75,7 +157,14 @@ class UsuarioGestionModel:
                         id_rol = %s
                     WHERE id_usuario = %s;
                 """
-                params = (nombre, ape_pat, ape_mat, usuario, id_rol, id_usuario)
+                params = (
+                    nombre_limpio,
+                    pat_limpio,
+                    mat_limpio,
+                    usuario_limpio,
+                    id_rol,
+                    id_usuario,
+                )
 
             cursor.execute(query_update, params)
             return cursor.rowcount > 0
@@ -83,7 +172,9 @@ class UsuarioGestionModel:
         return bool(self.db.ejecutar_transaccion(operacion))
 
     def eliminar_usuario(self, id_usuario):
-        """Elimina un usuario por su ID. Devuelve True si se eliminó al menos un registro."""
+        if not id_usuario:
+            return False
+
         def operacion(cursor):
             cursor.execute(
                 'DELETE FROM "CBTF".usuarios WHERE id_usuario = %s;',
