@@ -78,11 +78,10 @@ class AsistenciaView(ctk.CTkFrame):
         self.COLOR_ENTRY_BG = COLOR_INPUT_BG
 
         hoy = date.today()
-        hoy_str = hoy.strftime("%Y-%m-%d")
         self.fecha_seleccionada = hoy
         self.mes_visible = hoy.month
         self.anio_visible = hoy.year
-        self.fechas_reunion = {hoy_str}
+        self.fechas_reunion = set()
         self.fechas_academia = set()
         self._firma_calendario = None
 
@@ -100,8 +99,6 @@ class AsistenciaView(ctk.CTkFrame):
 
         self.dict_widgets_estado = {}
         self._botones_calendario = []
-        # Estado ya aplicado a cada celda: permite saltar los repintados que
-        # no cambian nada al mover el calendario entre meses.
         self._estado_calendario = []
         self._datos_cargados = False
 
@@ -330,7 +327,6 @@ class AsistenciaView(ctk.CTkFrame):
         self.lbl_fecha_activa.grid(row=0, column=0, padx=12, pady=8, sticky="w")
 
     def _configuracion_celda(self, dia_num, fecha_celda, hoy, hoy_str, sel_str):
-        """Opciones visuales exactas de una celda del calendario."""
         if dia_num == 0:
             return (
                 {
@@ -351,10 +347,9 @@ class AsistenciaView(ctk.CTkFrame):
         habilitado = (
             (fecha_str in self.fechas_reunion)
             or es_academia
-            or (fecha_str == hoy_str)
             or (fecha_celda < hoy)
         )
-        comando = lambda f=fecha_celda: self._seleccionar_dia(f)
+        comando = (lambda f=fecha_celda: self._seleccionar_dia(f)) if habilitado else None
 
         if fecha_str == sel_str:
             clase = "seleccionado_academia" if es_academia else "seleccionado"
@@ -368,7 +363,7 @@ class AsistenciaView(ctk.CTkFrame):
                 "border_color": (
                     COLOR_ACADEMIA_BORDE if es_academia else COLOR_PRIMARIO
                 ),
-                "command": comando,
+                "command": comando or (lambda f=fecha_celda: self._seleccionar_dia(f)),
             }
         elif es_academia:
             clase = "academia"
@@ -524,8 +519,6 @@ class AsistenciaView(ctk.CTkFrame):
         self.lbl_mes_anio.configure(
             text=f"{MESES_ES[self.mes_visible]} {self.anio_visible}"
         )
-        # La primera pasada ya quedó aplicada al crear los botones; esta firma
-        # evita que el controlador los repinte otra vez al entrar al módulo.
         self._firma_calendario = (
             self.anio_visible,
             self.mes_visible,
@@ -547,7 +540,7 @@ class AsistenciaView(ctk.CTkFrame):
 
         ctk.CTkLabel(
             leyenda,
-            text="● Consulta / Hoy",
+            text="● Consulta / Convocatoria",
             font=fuente(8),
             text_color=COLOR_PRIMARIO,
         ).pack(side="left", padx=(0, 8))
@@ -674,9 +667,6 @@ class AsistenciaView(ctk.CTkFrame):
                 if anterior is None or anterior[0] != clase:
                     btn.configure(**opciones)
                 else:
-                    # Misma apariencia: solo cambian el día visible o la
-                    # fecha que selecciona el botón. No hace falta repintar
-                    # el fondo ni los bordes.
                     cambios = {}
                     if anterior[1] != nuevo_estado[1]:
                         cambios["text"] = nuevo_estado[1]
@@ -718,8 +708,7 @@ class AsistenciaView(ctk.CTkFrame):
         self._seleccionar_dia(date.today())
 
     def actualizar_fechas_habilitadas(self, fechas_reunion, fechas_academia=None):
-        hoy_str = date.today().strftime("%Y-%m-%d")
-        self.fechas_reunion = set(fechas_reunion or []) | {hoy_str}
+        self.fechas_reunion = set(fechas_reunion or [])
         self.fechas_academia = set(fechas_academia or [])
         self._renderizar_calendario()
 

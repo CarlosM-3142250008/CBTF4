@@ -22,8 +22,6 @@ class AsistenciaController:
         self._ultima_sesion_id = None
         self._guardando = False
         self._generando_reporte = False
-        # El historial se carga desde la base para que el estado de los
-        # reportes sobreviva al cierre y reapertura de la aplicación.
         self._reportes_subidos = self._cargar_reportes_subidos()
 
         self.view.on_seleccionar_fecha = self._al_cambiar_fecha
@@ -51,6 +49,11 @@ class AsistenciaController:
         return bool(f and f < date.today())
 
     @classmethod
+    def _es_dia_hoy(cls, fecha_str):
+        f = cls._parsear_fecha(fecha_str)
+        return bool(f and f == date.today())
+
+    @classmethod
     def _es_dia_futuro(cls, fecha_str):
         f = cls._parsear_fecha(fecha_str)
         return bool(f and f > date.today())
@@ -61,7 +64,6 @@ class AsistenciaController:
 
     @staticmethod
     def _nombre_reporte(id_sesion, fecha):
-        """Nombre estable para que Drive no guarde copias de la misma sesión."""
         fecha_limpia = "".join(
             c for c in str(fecha)[:10] if c.isalnum() or c in ("-", "_")
         ).strip() or "General"
@@ -88,7 +90,6 @@ class AsistenciaController:
         return mapa
 
     def _consultar_reporte_persistido(self, id_sesion, fecha):
-        """Devuelve el reporte ya registrado, consultando la base si hace falta."""
         clave = self._clave_reporte(id_sesion, fecha)
         if clave in self._reportes_subidos:
             return self._reportes_subidos[clave]
@@ -291,12 +292,18 @@ class AsistenciaController:
             )
             return
 
-        if not id_sesion:
+        if not id_sesion or not self.model.existe_convocatoria_en_fecha(
+            fecha_str, id_sesion
+        ):
             self.view.cargar_datos(
                 lista_profesores=[],
                 fecha=fecha_str,
                 momento=momento,
-                mensaje_vacio="No hay convocatorias vigentes disponibles para pasar lista.",
+                mensaje_vacio=(
+                    "Hoy no hay convocatoria programada; no se puede tomar asistencia."
+                    if self._es_dia_hoy(fecha_str)
+                    else "No hay convocatorias vigentes disponibles para pasar lista."
+                ),
                 solo_lectura=True,
             )
             return
@@ -306,9 +313,6 @@ class AsistenciaController:
             fecha=fecha_str,
             momento=momento,
         )
-        # Una vez guardado un momento, la lista se vuelve de solo lectura.
-        # El estado se deduce de la propia tabla de asistencias, por lo que
-        # se conserva aunque la aplicación se cierre y se vuelva a abrir.
         ya_guardada = any(
             bool(prof.get("tiene_registro")) for prof in profesores
         )
@@ -333,6 +337,12 @@ class AsistenciaController:
 
         if not datos.get("id_sesion"):
             return False, "Selecciona una convocatoria vigente antes de guardar la asistencia."
+
+        if not self.model.existe_convocatoria_en_fecha(fecha_val, datos.get("id_sesion")):
+            return (
+                False,
+                "No se puede tomar asistencia en la fecha seleccionada porque no hay convocatoria programada.",
+            )
 
         if datos.get("momento") not in MOMENTOS_REQUERIDOS:
             return False, "Selecciona un momento válido (Inicio, Mitad o Final de Sesión)."
@@ -456,8 +466,6 @@ class AsistenciaController:
         if self._generando_reporte:
             return
 
-        # La guardia se activa antes de consultar la base o Drive para que
-        # un doble clic no alcance a iniciar dos subidas en paralelo.
         self._generando_reporte = True
         id_sesion = None
         fecha = None
@@ -576,8 +584,6 @@ class AsistenciaController:
                 nombre_guardado = (
                     registro.get("nombre_archivo") or resultado["nombre"]
                 )
-                # Si otra instancia registró primero la misma sesión y
-                # fecha, se descarta la copia que acabamos de subir.
                 if enlace_guardado != resultado["enlace"]:
                     try:
                         drive = getattr(servicio, "drive", None)

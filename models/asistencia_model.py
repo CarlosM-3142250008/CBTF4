@@ -32,16 +32,24 @@ class AsistenciaModel:
         if not fecha:
             return False
 
-        # La consulta original comprobaba primero la sesión concreta y, si no
-        # existía, cualquier convocatoria del día. El resultado final es el
-        # mismo que preguntar una sola vez por el día, sin el viaje extra.
-        query = """
+        if id_sesion:
+            query = """
+                SELECT 1
+                FROM "CBTF".convocatorias
+                WHERE DATE(fecha_hora_inicio) = %s
+                  AND id_convocatoria = %s
+                LIMIT 1;
+            """
+            if self.db.ejecutar_consulta(query, (fecha, id_sesion)):
+                return True
+
+        query_dia = """
             SELECT 1
             FROM "CBTF".convocatorias
             WHERE DATE(fecha_hora_inicio) = %s
             LIMIT 1;
         """
-        return bool(self.db.ejecutar_consulta(query, (fecha,)))
+        return bool(self.db.ejecutar_consulta(query_dia, (fecha,)))
 
     def obtener_fechas_calendario(self, id_sesion=None):
         fechas_academia = set()
@@ -137,9 +145,6 @@ class AsistenciaModel:
             filtro_sesion = ""
             params = (fecha, momento)
 
-        # Un solo viaje: se traen los docentes y, por cada uno, su último
-        # registro del momento. El LATERAL reproduce el comportamiento del
-        # mapa anterior (la fila de id_asistencia más alta prevalece).
         query = f"""
             SELECT u.id_usuario AS id,
                    CONCAT(u.nombre, ' ', u.ape_pat) AS nombre,
@@ -220,12 +225,6 @@ class AsistenciaModel:
         return self.db.ejecutar_consulta(query, tuple(parametros) if parametros else ()) or []
 
     def existe_asistencia_momento(self, id_sesion, fecha, momento):
-        """Indica si un momento de la sesión ya fue guardado.
-
-        La tabla de asistencias tiene una restricción única por sesión,
-        docente y momento, así que la existencia de cualquier fila es
-        suficiente para considerar que ese momento ya quedó registrado.
-        """
         if not id_sesion or not fecha or not momento:
             return False
 
@@ -241,7 +240,6 @@ class AsistenciaModel:
         return bool(filas)
 
     def obtener_reportes_subidos(self):
-        """Devuelve el historial persistente de reportes subidos a Drive."""
         return self.db.ejecutar_consulta(
             """
             SELECT id_sesion, fecha, nombre_archivo, enlace_drive, subido_en
@@ -251,7 +249,6 @@ class AsistenciaModel:
         ) or []
 
     def obtener_reporte_subido(self, id_sesion, fecha):
-        """Busca el reporte persistido de una sesión y fecha concretas."""
         if not fecha:
             return None
 
@@ -281,12 +278,6 @@ class AsistenciaModel:
     def registrar_reporte_subido(
         self, id_sesion, fecha, nombre_archivo, enlace_drive
     ):
-        """Registra un reporte subido sin crear filas duplicadas.
-
-        Devuelve el registro que quedó guardado. Si otra instancia ya había
-        registrado la misma sesión y fecha, devuelve el registro existente
-        para que el controlador pueda descartar la copia recién subida.
-        """
         if not fecha or not nombre_archivo or not enlace_drive:
             return None
 
@@ -317,9 +308,6 @@ class AsistenciaModel:
                     )
                     fila = cursor.fetchone()
             else:
-                # PostgreSQL permite varios NULL en una restricción
-                # única; se comprueba manualmente para no duplicar los
-                # reportes generales de una misma fecha.
                 cursor.execute(
                     """
                     SELECT id_sesion, fecha, nombre_archivo,
@@ -364,8 +352,6 @@ class AsistenciaModel:
         ids = [int(id_usuario) for id_usuario in registros]
 
         def operacion(cursor):
-            # Una sola consulta trae el máximo id y los registros que ya
-            # existen para este momento de la sesión.
             cursor.execute(
                 """
                 WITH limites AS (
