@@ -43,7 +43,7 @@ class DashboardView(ctk.CTkToplevel):
     def __init__(self, master=None, **kwargs):
         super().__init__(master, **kwargs)
 
-        self.title("CBTF No. 4 - Sistema de Gestión de Academias")
+        self.title("Alas")
         self._configurar_tamano_ventana()
 
         # Cerrar con la X sí termina la aplicación completa.

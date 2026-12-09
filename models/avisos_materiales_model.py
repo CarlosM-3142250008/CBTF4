@@ -33,15 +33,12 @@ class AvisosMaterialesModel:
         self.db = Database_connection()
 
     def obtener_avisos(self):
-        """Avisos ordenados por fecha de publicación (más reciente primero)."""
         return self.db.ejecutar_consulta(_CONSULTA_AVISOS) or []
 
     def obtener_materiales(self):
-        """Materiales ordenados por fecha de publicación (más reciente primero)."""
         return self.db.ejecutar_consulta(_CONSULTA_MATERIALES) or []
 
     def obtener_datos_completos(self):
-        """Academias, avisos y materiales en un solo viaje de red."""
         resultados = self.db.ejecutar_consultas([
             _CONSULTA_ACADEMIAS_CON_ID,
             _CONSULTA_AVISOS,
@@ -62,7 +59,7 @@ class AvisosMaterialesModel:
                 'SELECT COALESCE(MAX(id_aviso), 0) + 1 AS next_id FROM "CBTF".avisos;'
             )
             res_max = cursor.fetchone()
-            next_id = res_max['next_id']
+            next_id = res_max['next_id'] if isinstance(res_max, dict) else res_max[0]
 
             cursor.execute(
                 """
@@ -78,13 +75,21 @@ class AvisosMaterialesModel:
 
         return bool(self.db.ejecutar_transaccion(operacion))
 
-    def crear_material(self, nombre, id_catalogo, descripcion, enlace, id_usuario=1, id_academia_destinatario=None):
+    def crear_material(self, nombre, id_catalogo, descripcion, enlace=None,
+                       id_usuario=1, id_academia_destinatario=None):
+        nombre_limpio = str(nombre or "").strip()
+        if not nombre_limpio:
+            return False
+
+        descripcion_limpia = str(descripcion or "").strip()
+        enlace_limpio = str(enlace).strip() if enlace and str(enlace).strip() else None
+
         def operacion(cursor):
             cursor.execute(
                 'SELECT COALESCE(MAX(id_material), 0) + 1 AS next_id FROM "CBTF".materiales;'
             )
             res_max = cursor.fetchone()
-            next_id = res_max['next_id']
+            next_id = res_max['next_id'] if isinstance(res_max, dict) else res_max[0]
 
             cursor.execute(
                 """
@@ -93,8 +98,8 @@ class AvisosMaterialesModel:
                      fecha_registro, id_academia_destinatario)
                 VALUES (%s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP, %s);
                 """,
-                (next_id, nombre, id_catalogo, descripcion, enlace,
-                 id_usuario, id_academia_destinatario),
+                (next_id, nombre_limpio, id_catalogo, descripcion_limpia,
+                 enlace_limpio, id_usuario, id_academia_destinatario),
             )
             return True
 
@@ -102,11 +107,6 @@ class AvisosMaterialesModel:
 
     def crear_materiales(self, lista_materiales, id_usuario=1, id_academia_destinatario=None,
                          id_catalogo=1):
-        """Inserta varios materiales en una sola transacción.
-
-        Cada elemento de `lista_materiales` debe ser una tupla
-        (nombre, descripcion, enlace). Devuelve la cantidad insertada o 0 si falla.
-        """
         if not lista_materiales:
             return 0
 
@@ -115,7 +115,7 @@ class AvisosMaterialesModel:
                 'SELECT COALESCE(MAX(id_material), 0) AS max_id FROM "CBTF".materiales;'
             )
             res_max = cursor.fetchone()
-            max_id = res_max['max_id']
+            max_id = res_max['max_id'] if isinstance(res_max, dict) else res_max[0]
 
             query = """
                 INSERT INTO "CBTF".materiales
@@ -123,20 +123,27 @@ class AvisosMaterialesModel:
                      fecha_registro, id_academia_destinatario)
                 VALUES (%s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP, %s);
             """
-            for indice, (nombre, descripcion, enlace) in enumerate(lista_materiales, start=1):
+            insertados = 0
+            for indice, item in enumerate(lista_materiales, start=1):
+                nombre, descripcion, enlace = item
+                nombre_limpio = str(nombre or "").strip()
+                if not nombre_limpio:
+                    continue
+                descripcion_limpia = str(descripcion or "").strip()
+                enlace_limpio = str(enlace).strip() if enlace and str(enlace).strip() else None
                 cursor.execute(
                     query,
-                    (max_id + indice, nombre, id_catalogo, descripcion, enlace,
-                     id_usuario, id_academia_destinatario)
+                    (max_id + indice, nombre_limpio, id_catalogo, descripcion_limpia,
+                     enlace_limpio, id_usuario, id_academia_destinatario)
                 )
-            return len(lista_materiales)
+                insertados += 1
+            return insertados
 
         resultado = self.db.ejecutar_transaccion(operacion)
         return int(resultado) if resultado else 0
 
     def actualizar_aviso(self, id_aviso, titulo, emisor, fecha_evento, contenido,
                          id_academia_destinatario=None, destinatario_texto=None):
-        """Actualiza un aviso sin modificar su fecha original de publicación."""
         def operacion(cursor):
             cursor.execute(
                 """
@@ -157,8 +164,14 @@ class AvisosMaterialesModel:
         return bool(self.db.ejecutar_transaccion(operacion))
 
     def actualizar_material(self, id_material, nombre, id_catalogo, descripcion,
-                            enlace, id_academia_destinatario=None):
-        """Actualiza un material conservando su autor y fecha de registro."""
+                            enlace=None, id_academia_destinatario=None):
+        nombre_limpio = str(nombre or "").strip()
+        if not id_material or not nombre_limpio:
+            return False
+
+        descripcion_limpia = str(descripcion or "").strip()
+        enlace_limpio = str(enlace).strip() if enlace and str(enlace).strip() else None
+
         def operacion(cursor):
             cursor.execute(
                 """
@@ -170,15 +183,14 @@ class AvisosMaterialesModel:
                     id_academia_destinatario = %s
                 WHERE id_material = %s;
                 """,
-                (nombre, id_catalogo, descripcion, enlace,
-                 id_academia_destinatario, id_material)
+                (nombre_limpio, id_catalogo, descripcion_limpia,
+                 enlace_limpio, id_academia_destinatario, id_material)
             )
             return cursor.rowcount > 0
 
         return bool(self.db.ejecutar_transaccion(operacion))
 
     def obtener_material(self, id_material):
-        """Devuelve los datos basicos de un material por su ID."""
         query = """
             SELECT id_material, nombre, enlace
             FROM "CBTF".materiales

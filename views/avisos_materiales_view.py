@@ -59,6 +59,8 @@ from views.ui_utils import (
     parse_fecha,
 )
 
+MAX_TAMANO_ARCHIVO_BYTES = 50 * 1024 * 1024
+
 
 class AvisosMaterialesView(ctk.CTkFrame):
     def __init__(self, parent_container):
@@ -68,7 +70,6 @@ class AvisosMaterialesView(ctk.CTkFrame):
         self.grid_columnconfigure(1, weight=1, uniform="panel")
         self.grid_rowconfigure(0, weight=1)
 
-        # Paleta de colores clara y uniforme
         self.COLOR_LABEL = COLOR_TEXTO
         self.COLOR_ENTRY_BG = COLOR_INPUT_BG
         self.COLOR_ENTRY_BORDER = COLOR_INPUT_BORDER
@@ -77,7 +78,6 @@ class AvisosMaterialesView(ctk.CTkFrame):
 
         self.fecha_seleccionada = datetime.now().strftime("%Y-%m-%d")
 
-        # Permisos y callbacks administrados por el DashboardController.
         self.puede_eliminar = False
         self.puede_editar = False
         self.on_eliminar_aviso = None
@@ -87,9 +87,9 @@ class AvisosMaterialesView(ctk.CTkFrame):
         self.on_cancelar_edicion_aviso = None
         self.on_cancelar_edicion_material = None
 
-        # Carga múltiple de archivos (solo administrador)
         self.puede_subir_archivos = False
         self.archivos_seleccionados = []
+        self._archivo_actual_material = ""
 
         self._solo_lectura = False
         self._form_aviso_visible = False
@@ -108,9 +108,6 @@ class AvisosMaterialesView(ctk.CTkFrame):
         self._crear_panel_avisos()
         self._crear_panel_materiales()
 
-    # ==================================================================
-    # CONSTRUCCIÓN DE LA COLUMNA DE AVISOS
-    # ==================================================================
     def _crear_panel_avisos(self):
         self.panel_avisos = ctk.CTkFrame(self, fg_color="white", corner_radius=18)
         self.panel_avisos.grid(row=0, column=0, padx=(0, 6), pady=0, sticky="nsew")
@@ -154,7 +151,6 @@ class AvisosMaterialesView(ctk.CTkFrame):
             font=fuente(11), text_color=COLOR_TEXTO_SUAVE
         ).grid(row=2, column=0, columnspan=3, sticky="w", pady=(2, 0))
 
-        # Formulario plegable de avisos
         self.frame_formulario_aviso = ctk.CTkFrame(
             self.panel_avisos, fg_color="#F7F8F2", corner_radius=14,
             border_width=0, border_color="#E3E7D9"
@@ -259,7 +255,6 @@ class AvisosMaterialesView(ctk.CTkFrame):
 
         self.frame_formulario_aviso.grid_remove()
 
-        # Búsqueda y filtros de avisos
         self.frame_filtros_avisos = ctk.CTkFrame(
             self.panel_avisos, fg_color="#F7F8F2", corner_radius=14,
             border_width=0, border_color="#E3E7D9"
@@ -274,7 +269,7 @@ class AvisosMaterialesView(ctk.CTkFrame):
             placeholder_text="Buscar aviso...",
             fg_color="white", border_color=COLOR_INPUT_BORDER,
             text_color=self.COLOR_TEXT_INSIDE,
-            placeholder_text_color=COLOR_PLACEHOLDER, font=fuente(11), height=30
+            placeholder_text_color=self.COLOR_PLACEHOLDER, font=fuente(11), height=30
         )
         self.entry_busqueda_avisos.grid(
             row=0, column=0, columnspan=3, padx=9, pady=(8, 4), sticky="ew"
@@ -288,7 +283,7 @@ class AvisosMaterialesView(ctk.CTkFrame):
             placeholder_text="Fecha evento (AAAA-MM-DD)",
             fg_color="white", border_color=COLOR_INPUT_BORDER,
             text_color=self.COLOR_TEXT_INSIDE,
-            placeholder_text_color=COLOR_PLACEHOLDER, font=fuente_dato(10), height=27
+            placeholder_text_color=self.COLOR_PLACEHOLDER, font=fuente_dato(10), height=27
         )
         self.entry_fecha_evento_filtro.grid(row=1, column=0, padx=(9, 4), pady=3, sticky="ew")
         self.entry_fecha_evento_filtro.bind(
@@ -342,7 +337,6 @@ class AvisosMaterialesView(ctk.CTkFrame):
             command=self.limpiar_filtros_avisos
         ).grid(row=0, column=1, sticky="e")
 
-        # Listado de avisos con desplazamiento propio
         self.frame_avisos_lista = ctk.CTkFrame(self.panel_avisos, fg_color="transparent")
         self.frame_avisos_lista.grid(row=3, column=0, sticky="nsew", padx=12, pady=(0, 12))
         self.frame_avisos_lista.grid_rowconfigure(0, weight=1)
@@ -353,9 +347,6 @@ class AvisosMaterialesView(ctk.CTkFrame):
         )
         self.container_lista_avisos.grid(row=0, column=0, sticky="nsew")
 
-    # ==================================================================
-    # CONSTRUCCIÓN DE LA COLUMNA DE MATERIALES
-    # ==================================================================
     def _crear_panel_materiales(self):
         self.panel_materiales = ctk.CTkFrame(self, fg_color="white", corner_radius=18)
         self.panel_materiales.grid(row=0, column=1, padx=(6, 0), pady=0, sticky="nsew")
@@ -399,153 +390,147 @@ class AvisosMaterialesView(ctk.CTkFrame):
             font=fuente(11), text_color=COLOR_TEXTO_SUAVE
         ).grid(row=2, column=0, columnspan=3, sticky="w", pady=(2, 0))
 
-        # Formulario plegable de materiales
         self.frame_formulario_material = ctk.CTkFrame(
-            self.panel_materiales, fg_color="#F7F6F0", corner_radius=14,
-            border_width=0, border_color="#E6E3D6"
+            self.panel_materiales, fg_color="#F7F8F2", corner_radius=14,
+            border_width=1, border_color="#E3E7D9"
         )
         self.frame_formulario_material.grid(row=1, column=0, sticky="ew", padx=12, pady=(5, 8))
         self.frame_formulario_material.grid_columnconfigure((0, 1), weight=1)
 
         self.lbl_form_material = ctk.CTkLabel(
             self.frame_formulario_material, text="  Añadir material",
-            image=icono("folder-open", 16, COLOR_SECUNDARIO),
+            image=icono("folder-open", 16, COLOR_PRIMARIO),
             compound="left",
-            font=fuente_titulo(13), text_color=COLOR_SECUNDARIO
+            font=fuente_titulo(13), text_color=COLOR_PRIMARIO
         )
-        self.lbl_form_material.grid(row=0, column=0, columnspan=2, padx=12, pady=(10, 3), sticky="w")
+        self.lbl_form_material.grid(row=0, column=0, columnspan=2, padx=12, pady=(10, 4), sticky="w")
+
+        ctk.CTkLabel(
+            self.frame_formulario_material, text="NOMBRE DEL MATERIAL *",
+            font=fuente_etiqueta(9), text_color=self.COLOR_LABEL
+        ).grid(row=1, column=0, columnspan=2, padx=12, pady=(3, 1), sticky="w")
 
         self.entry_mat_nombre = ctk.CTkEntry(
-            self.frame_formulario_material, placeholder_text="Nombre del material",
+            self.frame_formulario_material, placeholder_text="Ej. Temario de Química",
             fg_color="white", border_color=self.COLOR_ENTRY_BORDER,
             text_color=self.COLOR_TEXT_INSIDE,
             placeholder_text_color=self.COLOR_PLACEHOLDER, font=fuente(11), height=30
         )
-        self.entry_mat_nombre.grid(row=1, column=0, columnspan=2, padx=12, pady=3, sticky="ew")
+        self.entry_mat_nombre.grid(row=2, column=0, columnspan=2, padx=12, pady=(0, 4), sticky="ew")
 
         ctk.CTkLabel(
             self.frame_formulario_material, text="CATEGORÍA / ACADEMIA",
             font=fuente_etiqueta(9), text_color=self.COLOR_LABEL
-        ).grid(row=2, column=0, columnspan=2, padx=12, pady=(4, 1), sticky="w")
+        ).grid(row=3, column=0, columnspan=2, padx=12, pady=(3, 1), sticky="w")
 
         self.combo_mat_categoria = Dropdown(
             self.frame_formulario_material, values=["Todas las Academias"],
             width=180, height=30, font=fuente(11), dropdown_font=fuente(11)
         )
-        self.combo_mat_categoria.grid(row=3, column=0, columnspan=2, padx=12, pady=3, sticky="ew")
+        self.combo_mat_categoria.grid(row=4, column=0, columnspan=2, padx=12, pady=(0, 4), sticky="ew")
 
         ctk.CTkLabel(
-            self.frame_formulario_material, text="DESCRIPCIÓN",
+            self.frame_formulario_material, text="DESCRIPCIÓN (OPCIONAL)",
             font=fuente_etiqueta(9), text_color=self.COLOR_LABEL
-        ).grid(row=4, column=0, columnspan=2, padx=12, pady=(4, 1), sticky="w")
+        ).grid(row=5, column=0, columnspan=2, padx=12, pady=(3, 1), sticky="w")
 
         self.entry_mat_descripcion = ctk.CTkEntry(
-            self.frame_formulario_material, placeholder_text="Detalles del material",
+            self.frame_formulario_material, placeholder_text="Detalles del material (opcional)",
             fg_color="white", border_color=self.COLOR_ENTRY_BORDER,
             text_color=self.COLOR_TEXT_INSIDE,
             placeholder_text_color=self.COLOR_PLACEHOLDER, font=fuente(11), height=30
         )
-        self.entry_mat_descripcion.grid(row=5, column=0, columnspan=2, padx=12, pady=3, sticky="ew")
+        self.entry_mat_descripcion.grid(row=6, column=0, columnspan=2, padx=12, pady=(0, 6), sticky="ew")
 
-        ctk.CTkLabel(
-            self.frame_formulario_material, text="ENLACE O ARCHIVO",
-            font=fuente_etiqueta(9), text_color=self.COLOR_LABEL
-        ).grid(row=6, column=0, columnspan=2, padx=12, pady=(4, 1), sticky="w")
-
-        self.entry_mat_enlace = ctk.CTkEntry(
-            self.frame_formulario_material, placeholder_text="http://... o ruta del archivo",
-            fg_color="white", border_color=self.COLOR_ENTRY_BORDER,
-            text_color=self.COLOR_TEXT_INSIDE,
-            placeholder_text_color=self.COLOR_PLACEHOLDER, font=fuente(11), height=30
-        )
-        self.entry_mat_enlace.grid(row=7, column=0, columnspan=2, padx=12, pady=3, sticky="ew")
-
-        self.btn_guardar_material = ctk.CTkButton(
-            self.frame_formulario_material, text="  Guardar material",
-            image=icono("save", 14, TEXTO_INVERSO),
-            compound="left",
-            fg_color=COLOR_SECUNDARIO, hover_color=COLOR_SECUNDARIO_HOVER,
-            font=fuente_titulo(10), height=32
-        )
-        self.btn_guardar_material.grid(row=8, column=0, padx=(12, 5), pady=(8, 5), sticky="ew")
-
-        self.btn_cancelar_material = ctk.CTkButton(
-            self.frame_formulario_material, text="Cancelar",
-            fg_color="transparent", hover_color="#EDEEE3",
-            border_width=0, border_color=COLOR_BORDE,
-            text_color=COLOR_TEXTO_SUAVE, font=fuente(10, "bold"),
-            height=32, command=self._cancelar_edicion_material
-        )
-        self.btn_cancelar_material.grid(row=8, column=1, padx=(5, 12), pady=(8, 5), sticky="ew")
-
-        # Carga múltiple de archivos (solo administrador)
         self.frame_archivos = ctk.CTkFrame(
-            self.frame_formulario_material, fg_color="#F7F8F2", corner_radius=12,
-            border_width=0, border_color=COLOR_BORDE
+            self.frame_formulario_material, fg_color="white", corner_radius=12,
+            border_width=1, border_color="#DDE2D3"
         )
-        self.frame_archivos.grid(row=9, column=0, columnspan=2, padx=12, pady=(3, 10), sticky="ew")
+        self.frame_archivos.grid(row=7, column=0, columnspan=2, padx=12, pady=(2, 6), sticky="ew")
         self.frame_archivos.grid_columnconfigure(0, weight=1)
 
         encabezado_archivos = ctk.CTkFrame(self.frame_archivos, fg_color="transparent")
-        encabezado_archivos.grid(row=0, column=0, padx=10, pady=(8, 0), sticky="ew")
+        encabezado_archivos.grid(row=0, column=0, padx=10, pady=(8, 2), sticky="ew")
         encabezado_archivos.grid_columnconfigure(0, weight=1)
 
         ctk.CTkLabel(
-            encabezado_archivos, text="  Subir archivos de material",
-            image=icono("paperclip", 14, COLOR_SECUNDARIO),
+            encabezado_archivos, text="  Archivo adjunto (opcional)",
+            image=icono("paperclip", 14, COLOR_PRIMARIO),
             compound="left",
-            font=fuente_titulo(11), text_color=COLOR_SECUNDARIO
+            font=fuente_titulo(11), text_color=COLOR_PRIMARIO
         ).grid(row=0, column=0, sticky="w")
 
-        ctk.CTkLabel(
-            encabezado_archivos,
-            text="Selecciona varios archivos de cualquier carpeta (PDF, Word, imágenes, etc.).",
-            font=fuente(10), text_color=COLOR_TEXTO_SUAVE
-        ).grid(row=1, column=0, sticky="w")
-
         crear_badge(
-            encabezado_archivos, "ADMINISTRADOR", color=COLOR_PRIMARIO, ancho=102
-        ).grid(row=0, column=1, rowspan=2, padx=(8, 0), sticky="e")
+            encabezado_archivos, "ADMINISTRADOR", color=COLOR_PRIMARIO, ancho=98
+        ).grid(row=0, column=1, sticky="e")
+
+        ctk.CTkLabel(
+            self.frame_archivos,
+            text="Puedes guardar el material sin archivo o adjuntar uno o varios (máx. 50 MB).",
+            font=fuente(10), text_color=COLOR_TEXTO_SUAVE,
+            anchor="w", justify="left", wraplength=330
+        ).grid(row=1, column=0, padx=10, pady=(0, 4), sticky="ew")
+
+        self.lbl_archivo_actual = ctk.CTkLabel(
+            self.frame_archivos,
+            text="",
+            font=fuente_dato(9),
+            text_color=COLOR_PRIMARIO,
+            anchor="w",
+            justify="left",
+            wraplength=330,
+        )
+        self.lbl_archivo_actual.grid(row=2, column=0, padx=10, pady=(0, 4), sticky="ew")
+        self.lbl_archivo_actual.grid_remove()
 
         acciones_archivos = ctk.CTkFrame(self.frame_archivos, fg_color="transparent")
-        acciones_archivos.grid(row=1, column=0, padx=10, pady=(7, 3), sticky="ew")
+        acciones_archivos.grid(row=3, column=0, padx=10, pady=(2, 6), sticky="ew")
         acciones_archivos.grid_columnconfigure(1, weight=1)
 
         self.btn_seleccionar_archivos = ctk.CTkButton(
-            acciones_archivos, text="  Seleccionar", width=118, height=28,
-            image=icono("folder-open", 14, TEXTO_INVERSO),
+            acciones_archivos, text="  Seleccionar", width=116, height=28,
+            image=icono("folder-open", 13, TEXTO_INVERSO),
             compound="left",
             fg_color=COLOR_SECUNDARIO, hover_color=COLOR_SECUNDARIO_HOVER,
-            font=fuente(11, "bold"), command=self.seleccionar_archivos
+            font=fuente(10, "bold"), command=self.seleccionar_archivos
         )
         self.btn_seleccionar_archivos.grid(row=0, column=0, sticky="w")
 
         self.lbl_resumen_archivos = ctk.CTkLabel(
-            acciones_archivos, text="No has seleccionado archivos.",
-            font=fuente(11), text_color=COLOR_TEXTO_SUAVE, anchor="w"
+            acciones_archivos, text="Sin archivo",
+            font=fuente(10), text_color=COLOR_TEXTO_SUAVE, anchor="w"
         )
-        self.lbl_resumen_archivos.grid(row=0, column=1, padx=6, sticky="ew")
-
-        self.btn_subir_archivos = ctk.CTkButton(
-            acciones_archivos, text="  Subir", width=88, height=28,
-            image=icono("upload", 13, TEXTO_INVERSO),
-            compound="left",
-            fg_color=COLOR_PRIMARIO, hover_color=COLOR_PRIMARIO_HOVER,
-            font=fuente(11, "bold"), state="disabled"
-        )
-        self.btn_subir_archivos.grid(row=0, column=2, sticky="e")
+        self.lbl_resumen_archivos.grid(row=0, column=1, padx=(8, 0), sticky="ew")
 
         self.container_archivos_seleccionados = ctk.CTkFrame(
             self.frame_archivos, fg_color="transparent"
         )
         self.container_archivos_seleccionados.grid(
-            row=2, column=0, padx=10, pady=(0, 8), sticky="ew"
+            row=4, column=0, padx=10, pady=(0, 6), sticky="ew"
         )
 
         self.frame_archivos.grid_remove()
+
+        self.btn_guardar_material = ctk.CTkButton(
+            self.frame_formulario_material, text="  Guardar material",
+            image=icono("save", 14, TEXTO_INVERSO),
+            compound="left",
+            fg_color=COLOR_PRIMARIO, hover_color=COLOR_PRIMARIO_HOVER,
+            font=fuente_titulo(10), height=32
+        )
+        self.btn_guardar_material.grid(row=8, column=0, padx=(12, 5), pady=(6, 10), sticky="ew")
+
+        self.btn_cancelar_material = ctk.CTkButton(
+            self.frame_formulario_material, text="Cancelar",
+            fg_color="transparent", hover_color=COLOR_EDITAR_FONDO,
+            border_width=0, border_color=COLOR_BORDE,
+            text_color=COLOR_TEXTO_SUAVE, font=fuente(10, "bold"),
+            height=32, command=self._cancelar_edicion_material
+        )
+        self.btn_cancelar_material.grid(row=8, column=1, padx=(5, 12), pady=(6, 10), sticky="ew")
+
         self.frame_formulario_material.grid_remove()
 
-        # Búsqueda y filtros de materiales
         self.frame_filtros_materiales = ctk.CTkFrame(
             self.panel_materiales, fg_color="#F7F6F0", corner_radius=14,
             border_width=0, border_color="#E6E3D6"
@@ -560,7 +545,7 @@ class AvisosMaterialesView(ctk.CTkFrame):
             placeholder_text="Buscar material...",
             fg_color="white", border_color=COLOR_INPUT_BORDER,
             text_color=self.COLOR_TEXT_INSIDE,
-            placeholder_text_color=COLOR_PLACEHOLDER, font=fuente(11), height=30
+            placeholder_text_color=self.COLOR_PLACEHOLDER, font=fuente(11), height=30
         )
         self.entry_busqueda_materiales.grid(
             row=0, column=0, columnspan=3, padx=9, pady=(8, 4), sticky="ew"
@@ -574,7 +559,7 @@ class AvisosMaterialesView(ctk.CTkFrame):
             placeholder_text="Fecha publicación (AAAA-MM-DD)",
             fg_color="white", border_color=COLOR_INPUT_BORDER,
             text_color=self.COLOR_TEXT_INSIDE,
-            placeholder_text_color=COLOR_PLACEHOLDER, font=fuente_dato(10), height=27
+            placeholder_text_color=self.COLOR_PLACEHOLDER, font=fuente_dato(10), height=27
         )
         self.entry_fecha_publicacion_filtro.grid(
             row=1, column=0, padx=(9, 4), pady=3, sticky="ew"
@@ -629,7 +614,6 @@ class AvisosMaterialesView(ctk.CTkFrame):
             command=self.limpiar_filtros_materiales
         ).grid(row=0, column=1, sticky="e")
 
-        # Listado de materiales con desplazamiento propio
         self.frame_materiales_lista = ctk.CTkFrame(self.panel_materiales, fg_color="transparent")
         self.frame_materiales_lista.grid(row=3, column=0, sticky="nsew", padx=12, pady=(0, 12))
         self.frame_materiales_lista.grid_rowconfigure(0, weight=1)
@@ -640,11 +624,7 @@ class AvisosMaterialesView(ctk.CTkFrame):
         )
         self.container_lista_materiales.grid(row=0, column=0, sticky="nsew")
 
-    # ==================================================================
-    # PERMISOS Y VISIBILIDAD
-    # ==================================================================
     def configurar_modo_lectura(self, solo_lectura):
-        """Oculta las herramientas de creación cuando el rol es Docente."""
         self._solo_lectura = bool(solo_lectura)
 
         if self._solo_lectura:
@@ -660,7 +640,6 @@ class AvisosMaterialesView(ctk.CTkFrame):
                 self.frame_archivos.grid()
 
     def habilitar_carga_archivos(self, habilitado):
-        """Muestra u oculta la sección de carga de archivos según el rol."""
         self.puede_subir_archivos = bool(habilitado)
         if self.puede_subir_archivos and not self._solo_lectura:
             self.frame_archivos.grid()
@@ -669,9 +648,12 @@ class AvisosMaterialesView(ctk.CTkFrame):
             if not self.puede_subir_archivos:
                 self.limpiar_archivos_seleccionados()
 
-    # ==================================================================
-    # FORMULARIOS DE AVISOS
-    # ==================================================================
+    def establecer_estado_materiales(self, ocupado):
+        estado = "disabled" if ocupado else "normal"
+        self.btn_guardar_material.configure(state=estado)
+        self.btn_seleccionar_archivos.configure(state=estado)
+        self.btn_cancelar_material.configure(state=estado)
+
     def _alternar_formulario_aviso(self):
         if self._solo_lectura:
             return
@@ -710,7 +692,6 @@ class AvisosMaterialesView(ctk.CTkFrame):
             self._ocultar_formulario_aviso()
 
     def cargar_datos_edicion_aviso(self, aviso):
-        """Muestra el formulario y precarga los datos de un aviso existente."""
         self._en_edicion_aviso = True
         self._mostrar_formulario_aviso()
         self.lbl_form_aviso.configure(
@@ -747,7 +728,6 @@ class AvisosMaterialesView(ctk.CTkFrame):
             pass
 
     def salir_modo_edicion_aviso(self):
-        """Cierra el formulario y lo deja listo para una nueva publicación."""
         self._en_edicion_aviso = False
         self.lbl_form_aviso.configure(
             text="  Publicar aviso", image=icono("megaphone", 16, COLOR_PRIMARIO)
@@ -768,9 +748,6 @@ class AvisosMaterialesView(ctk.CTkFrame):
         self.fecha_seleccionada = datetime.now().strftime("%Y-%m-%d")
         self._escribir_entry(self.entry_aviso_fecha, self.fecha_seleccionada)
 
-    # ==================================================================
-    # FORMULARIOS DE MATERIALES
-    # ==================================================================
     def _alternar_formulario_material(self):
         if self._solo_lectura:
             return
@@ -809,11 +786,10 @@ class AvisosMaterialesView(ctk.CTkFrame):
             self._ocultar_formulario_material()
 
     def cargar_datos_edicion_material(self, material):
-        """Muestra el formulario y precarga los datos de un material existente."""
         self._en_edicion_material = True
         self._mostrar_formulario_material()
         self.lbl_form_material.configure(
-            text="  Editar material", image=icono("square-pen", 16, COLOR_SECUNDARIO)
+            text="  Editar material", image=icono("square-pen", 16, COLOR_PRIMARIO)
         )
         self.btn_guardar_material.configure(
             text="  Guardar cambios",
@@ -824,7 +800,6 @@ class AvisosMaterialesView(ctk.CTkFrame):
 
         self._escribir_entry(self.entry_mat_nombre, material.get('nombre') or "")
         self._escribir_entry(self.entry_mat_descripcion, material.get('descripcion') or "")
-        self._escribir_entry(self.entry_mat_enlace, material.get('enlace') or "")
 
         categoria = material.get('categoria') or "Todas las Academias"
         valores = list(self.combo_mat_categoria.cget("values"))
@@ -833,36 +808,47 @@ class AvisosMaterialesView(ctk.CTkFrame):
             self.combo_mat_categoria.configure(values=valores)
         self.combo_mat_categoria.set(categoria)
 
+        self._archivo_actual_material = (material.get("enlace") or "").strip()
+        if self._archivo_actual_material:
+            self.lbl_archivo_actual.configure(
+                text=f"Actual: {self._texto_enlace(self._archivo_actual_material)}"
+            )
+            self.lbl_archivo_actual.grid()
+        else:
+            self.lbl_archivo_actual.configure(text="Actual: Sin archivo adjunto")
+            self.lbl_archivo_actual.grid()
+
+        self.limpiar_archivos_seleccionados()
+
         try:
             self.entry_mat_nombre.focus_set()
         except Exception:
             pass
 
     def salir_modo_edicion_material(self):
-        """Cierra el formulario y lo deja listo para un nuevo material."""
         self._en_edicion_material = False
+        self._archivo_actual_material = ""
+        self.lbl_archivo_actual.configure(text="")
+        self.lbl_archivo_actual.grid_remove()
         self.lbl_form_material.configure(
-            text="  Añadir material", image=icono("folder-open", 16, COLOR_SECUNDARIO)
+            text="  Añadir material", image=icono("folder-open", 16, COLOR_PRIMARIO)
         )
         self.btn_guardar_material.configure(
             text="  Guardar material",
             image=icono("save", 14, TEXTO_INVERSO),
-            fg_color=COLOR_SECUNDARIO,
-            hover_color=COLOR_SECUNDARIO_HOVER
+            fg_color=COLOR_PRIMARIO,
+            hover_color=COLOR_PRIMARIO_HOVER
         )
         self.limpiar_formulario_material()
+        self.limpiar_archivos_seleccionados()
         self._ocultar_formulario_material()
 
     def limpiar_formulario_material(self):
         self._escribir_entry(self.entry_mat_nombre, "")
         self._escribir_entry(self.entry_mat_descripcion, "")
-        self._escribir_entry(self.entry_mat_enlace, "")
+        self.limpiar_archivos_seleccionados()
 
-    # ==================================================================
-    # CATÁLOGOS Y FILTROS
-    # ==================================================================
     def actualizar_academias_dinamicas(self, lista_academias):
-        """Refresca las academias dinámicas en los desplegables desde la BD."""
         self._academias = list(lista_academias or [])
         if not self._academias:
             return
@@ -906,7 +892,6 @@ class AvisosMaterialesView(ctk.CTkFrame):
         self._aplicar_filtros_materiales()
 
     def _programar_filtros_avisos(self):
-        """Agrupa las pulsaciones para no reconstruir la lista en cada tecla."""
         if self._filtro_avisos_after_id is not None:
             try:
                 self.after_cancel(self._filtro_avisos_after_id)
@@ -1061,9 +1046,6 @@ class AvisosMaterialesView(ctk.CTkFrame):
         self.combo_academia_filtro_materiales.configure(values=valores)
         self.combo_academia_filtro_materiales.set(actual)
 
-    # ==================================================================
-    # CALENDARIO
-    # ==================================================================
     def _abrir_popup_calendario(self, al_confirmar, fecha_inicial=None):
         if not HAS_CUSTOM_CALENDAR:
             messagebox.showinfo("Información", "El componente de calendario no está disponible.")
@@ -1122,11 +1104,7 @@ class AvisosMaterialesView(ctk.CTkFrame):
 
         self._abrir_popup_calendario(asignar, parse_fecha(entry.get()))
 
-    # ==================================================================
-    # ARCHIVOS
-    # ==================================================================
     def seleccionar_archivos(self):
-        """Abre el explorador para elegir varios archivos de cualquier carpeta."""
         if not self.puede_subir_archivos:
             return
 
@@ -1150,15 +1128,41 @@ class AvisosMaterialesView(ctk.CTkFrame):
             os.path.normcase(os.path.abspath(ruta))
             for ruta in self.archivos_seleccionados
         }
+        rechazados = []
+
         for ruta in seleccion:
             ruta_absoluta = os.path.abspath(ruta)
             clave = os.path.normcase(ruta_absoluta)
             if clave in existentes:
                 continue
+
+            if not os.path.isfile(ruta_absoluta):
+                rechazados.append(f"{os.path.basename(ruta_absoluta)}: no es un archivo válido.")
+                continue
+
+            try:
+                tamano = os.path.getsize(ruta_absoluta)
+            except OSError:
+                rechazados.append(f"{os.path.basename(ruta_absoluta)}: no se pudo leer.")
+                continue
+
+            if tamano <= 0:
+                rechazados.append(f"{os.path.basename(ruta_absoluta)}: archivo vacío (0 bytes).")
+                continue
+            if tamano > MAX_TAMANO_ARCHIVO_BYTES:
+                rechazados.append(f"{os.path.basename(ruta_absoluta)}: supera los 50 MB.")
+                continue
+
             self.archivos_seleccionados.append(ruta_absoluta)
             existentes.add(clave)
 
         self._refrescar_archivos_seleccionados()
+
+        if rechazados:
+            messagebox.showwarning(
+                "Archivos omitidos",
+                "No se agregaron algunos archivos:\n\n" + "\n".join(rechazados[:5]),
+            )
 
     def _refrescar_archivos_seleccionados(self):
         for widget in self.container_archivos_seleccionados.winfo_children():
@@ -1167,25 +1171,23 @@ class AvisosMaterialesView(ctk.CTkFrame):
         total = len(self.archivos_seleccionados)
         if total:
             self.lbl_resumen_archivos.configure(
-                text=f"{total} archivo{'s' if total != 1 else ''} seleccionado{'s' if total != 1 else ''}."
+                text=f"{total} archivo{'s' if total != 1 else ''} listo{'s' if total != 1 else ''}"
             )
-            self.btn_subir_archivos.configure(state="normal")
         else:
-            self.lbl_resumen_archivos.configure(text="No has seleccionado archivos.")
-            self.btn_subir_archivos.configure(state="disabled")
+            self.lbl_resumen_archivos.configure(text="Sin archivo")
             return
 
         for ruta in self.archivos_seleccionados:
             fila = ctk.CTkFrame(
                 self.container_archivos_seleccionados,
-                fg_color="white", corner_radius=10,
-                border_width=0, border_color=COLOR_BORDE
+                fg_color="#F7F8F2", corner_radius=8,
+                border_width=0
             )
             fila.pack(fill="x", pady=2)
 
             ctk.CTkLabel(
                 fila, text=f"  {os.path.basename(ruta)}",
-                image=icono("file-text", 13, COLOR_SECUNDARIO),
+                image=icono("file-text", 13, COLOR_PRIMARIO),
                 compound="left",
                 font=fuente_dato(10), text_color=COLOR_TEXTO, anchor="w"
             ).pack(side="left", padx=(8, 5), pady=4)
@@ -1193,7 +1195,7 @@ class AvisosMaterialesView(ctk.CTkFrame):
             try:
                 tamano = self._formatear_tamano(os.path.getsize(ruta))
             except OSError:
-                tamano = "tamaño desconocido"
+                tamano = "—"
 
             ctk.CTkLabel(
                 fila, text=tamano,
@@ -1202,7 +1204,7 @@ class AvisosMaterialesView(ctk.CTkFrame):
 
             ctk.CTkButton(
                 fila, text="", image=icono("x", 12, COLOR_ELIMINAR),
-                width=28, height=22,
+                width=26, height=22,
                 fg_color="transparent", hover_color=COLOR_ELIMINAR_FONDO,
                 border_width=0, border_color=COLOR_ELIMINAR_BORDE,
                 command=lambda r=ruta: self.quitar_archivo(r)
@@ -1233,9 +1235,6 @@ class AvisosMaterialesView(ctk.CTkFrame):
     def obtener_archivos_seleccionados(self):
         return list(self.archivos_seleccionados)
 
-    # ==================================================================
-    # DATOS DE LOS FORMULARIOS
-    # ==================================================================
     def obtener_datos_avisos(self):
         fecha_ingresada = self.entry_aviso_fecha.get().strip() or self.fecha_seleccionada
         fecha = parse_fecha(fecha_ingresada)
@@ -1252,20 +1251,15 @@ class AvisosMaterialesView(ctk.CTkFrame):
     def obtener_datos_materiales(self):
         return {
             "nombre": self.entry_mat_nombre.get().strip(),
-            "categoria": self.combo_mat_categoria.get(),
+            "categoria": self.combo_mat_categoria.get().strip(),
             "descripcion": self.entry_mat_descripcion.get().strip(),
-            "enlace": self.entry_mat_enlace.get().strip()
         }
 
     def limpiar_formularios(self):
         self.limpiar_formulario_aviso()
         self.limpiar_formulario_material()
 
-    # ==================================================================
-    # LISTADOS
-    # ==================================================================
     def mostrar_cargando(self):
-        """Esqueletos para avisos y materiales mientras llegan los datos."""
         if self._avisos_cargados and self._materiales_cargados:
             return
         for contenedor, tono in (
@@ -1393,22 +1387,21 @@ class AvisosMaterialesView(ctk.CTkFrame):
     def _texto_enlace(enlace):
         enlace = (enlace or "").strip()
         if not enlace:
-            return "Sin enlace"
+            return "Sin archivo adjunto"
 
-        def corto(texto, limite=20):
+        def corto(texto, limite=22):
             return texto if len(texto) <= limite else texto[: limite - 1] + "…"
 
         if os.path.isfile(enlace):
             return f"Abrir archivo: {corto(os.path.basename(enlace))}"
         if os.path.isabs(enlace):
             return f"No encontrado: {corto(os.path.basename(enlace))}"
-        return corto(enlace, 46)
+        return f"Ver archivo: {corto(enlace, 32)}"
 
     def abrir_enlace(self, enlace):
-        """Abre un archivo local o un enlace web registrado en el material."""
         enlace = (enlace or "").strip()
         if not enlace:
-            messagebox.showwarning("Sin enlace", "Este material no tiene un enlace registrado.")
+            messagebox.showinfo("Sin archivo", "Este material no tiene un archivo adjunto.")
             return
 
         if os.path.exists(enlace):
@@ -1499,20 +1492,29 @@ class AvisosMaterialesView(ctk.CTkFrame):
                 anchor="w", justify="left", wraplength=330
             ).pack(anchor="w", padx=10, pady=(4, 2))
 
-            enlace_material = mat.get('enlace')
-            icono_enlace = "paperclip" if os.path.isfile(enlace_material or "") else "link"
-            etiqueta_enlace = ctk.CTkLabel(
-                card, text="  " + self._texto_enlace(enlace_material),
-                image=icono(icono_enlace, 12, COLOR_ENLACE),
-                compound="left",
-                font=fuente_dato(9, "underline"), text_color=COLOR_ENLACE,
-                cursor="hand2", anchor="w", justify="left", wraplength=250
-            )
-            etiqueta_enlace.pack(anchor="w", padx=10, pady=(0, 3))
-            etiqueta_enlace.bind(
-                "<Button-1>",
-                lambda event, enlace=enlace_material: self.abrir_enlace(enlace)
-            )
+            enlace_material = (mat.get('enlace') or "").strip()
+            if enlace_material:
+                icono_enlace = "paperclip" if os.path.isfile(enlace_material) else "file-text"
+                etiqueta_enlace = ctk.CTkLabel(
+                    card, text="  " + self._texto_enlace(enlace_material),
+                    image=icono(icono_enlace, 12, COLOR_ENLACE),
+                    compound="left",
+                    font=fuente_dato(9, "underline"), text_color=COLOR_ENLACE,
+                    cursor="hand2", anchor="w", justify="left", wraplength=260
+                )
+                etiqueta_enlace.pack(anchor="w", padx=10, pady=(0, 3))
+                etiqueta_enlace.bind(
+                    "<Button-1>",
+                    lambda event, enlace=enlace_material: self.abrir_enlace(enlace)
+                )
+            else:
+                ctk.CTkLabel(
+                    card, text="  Sin archivo adjunto",
+                    image=icono("file-text", 12, GRIS_OSCURO),
+                    compound="left",
+                    font=fuente_dato(9), text_color=COLOR_TEXTO_SUAVE,
+                    anchor="w"
+                ).pack(anchor="w", padx=10, pady=(0, 3))
 
             if (self.puede_editar and self.on_editar_material) or (
                 self.puede_eliminar and self.on_eliminar_material
@@ -1531,9 +1533,6 @@ class AvisosMaterialesView(ctk.CTkFrame):
                         lambda mid=mat.get('id_material'): self.on_eliminar_material(mid)
                     ).pack(side="right")
 
-    # ==================================================================
-    # UTILIDADES
-    # ==================================================================
     @staticmethod
     def _escribir_entry(entry, texto):
         if texto:
@@ -1543,7 +1542,6 @@ class AvisosMaterialesView(ctk.CTkFrame):
             limpiar_entry(entry)
 
     def ir_a_avisos(self):
-        """Muestra la parte superior de la lista de avisos más recientes."""
         try:
             self.container_lista_avisos.update_idletasks()
             self.container_lista_avisos._parent_canvas.yview_moveto(0)
@@ -1551,7 +1549,6 @@ class AvisosMaterialesView(ctk.CTkFrame):
             pass
 
     def ir_a_materiales(self):
-        """Muestra la parte superior de la lista de materiales más recientes."""
         try:
             self.container_lista_materiales.update_idletasks()
             self.container_lista_materiales._parent_canvas.yview_moveto(0)

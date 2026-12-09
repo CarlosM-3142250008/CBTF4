@@ -9,9 +9,13 @@ from models.convocatoria_model import ConvocatoriaModel
 from views.dialogos import confirmar_eliminacion
 from views.ui_utils import parse_fecha
 
-# Carpeta local donde se conservan los archivos subidos desde el equipo.
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CARPETA_ARCHIVOS = os.path.join(BASE_DIR, "archivos_materiales")
+
+MAX_NOMBRE_MATERIAL = 120
+MAX_DESCRIPCION_MATERIAL = 500
+MAX_TAMANO_ARCHIVO_MB = 50
+MAX_TAMANO_ARCHIVO_BYTES = MAX_TAMANO_ARCHIVO_MB * 1024 * 1024
 
 
 class AvisosMaterialesController:
@@ -20,7 +24,7 @@ class AvisosMaterialesController:
         self.id_usuario = id_usuario
         self.es_admin = bool(es_admin)
         self.model = AvisosMaterialesModel()
-        self.conv_model = ConvocatoriaModel() 
+        self.conv_model = ConvocatoriaModel()
         self.drive = None
         self.mapa_academias = {}
 
@@ -29,10 +33,10 @@ class AvisosMaterialesController:
         self._carga_after_id = None
         self._datos_cargados = False
         self._carga_async = CargaAsincrona(self.view)
-        # Evita que un doble clic abra dos confirmaciones de borrado.
         self._eliminacion_en_curso = False
+        self._guardando_aviso = False
+        self._guardando_material = False
 
-        # La vista dibuja las acciones administrativas únicamente para el administrador.
         self.view.puede_eliminar = self.es_admin
         self.view.puede_editar = self.es_admin
         self.view.on_eliminar_aviso = self.eliminar_aviso
@@ -42,15 +46,11 @@ class AvisosMaterialesController:
         self.view.on_cancelar_edicion_aviso = self.cancelar_edicion_aviso
         self.view.on_cancelar_edicion_material = self.cancelar_edicion_material
 
-        # La carga de archivos también está reservada al administrador
         self.view.habilitar_carga_archivos(self.es_admin)
-        self.view.btn_subir_archivos.configure(command=self.subir_archivos)
-
         self.view.btn_guardar_aviso.configure(command=self.guardar_aviso)
         self.view.btn_guardar_material.configure(command=self.guardar_material)
 
     def cargar_datos(self):
-        """Dibuja los esqueletos y luego carga avisos y materiales."""
         self._datos_cargados = False
         self._carga_async.cancelar()
         if self._carga_after_id is not None:
@@ -87,21 +87,30 @@ class AvisosMaterialesController:
             print(f"--> No se pudieron cargar avisos y materiales: {datos}")
             academias, avisos, materiales = [], [], []
 
-        # Catálogo de academias con su id para guardar el destinatario real
         self.mapa_academias = {
             a['nombre_academia']: a['id_academia'] for a in (academias or [])
         }
         self.view.actualizar_academias_dinamicas(list(self.mapa_academias.keys()))
-
-        # Avisos y materiales ordenados por fecha de publicación
         self.view.mostrar_avisos(avisos)
         self.view.mostrar_materiales(materiales)
         self._datos_cargados = True
 
-    # ------------------------------------------------------------------
-    # Avisos
-    # ------------------------------------------------------------------
     def guardar_aviso(self):
+        if self._guardando_aviso:
+            return
+        self._guardando_aviso = True
+        try:
+            self.view.btn_guardar_aviso.configure(state="disabled")
+            self._procesar_guardado_aviso()
+        finally:
+            self._guardando_aviso = False
+            try:
+                if self.view.winfo_exists():
+                    self.view.btn_guardar_aviso.configure(state="normal")
+            except Exception:
+                pass
+
+    def _procesar_guardado_aviso(self):
         datos = self.view.obtener_datos_avisos()
         if not datos['titulo'] or not datos['emisor'] or not datos['detalle']:
             messagebox.showwarning("Campos vacíos", "Por favor completa los campos del aviso.")
@@ -154,7 +163,6 @@ class AvisosMaterialesController:
             messagebox.showerror("Error", mensaje_error)
 
     def preparar_edicion_aviso(self, aviso):
-        """Precarga el formulario con un aviso existente (solo administrador)."""
         if not self.es_admin:
             messagebox.showwarning(
                 "Acceso restringido",
@@ -173,56 +181,304 @@ class AvisosMaterialesController:
         self.aviso_en_edicion = None
         self.view.salir_modo_edicion_aviso()
 
-    # ------------------------------------------------------------------
-    # Materiales
-    # ------------------------------------------------------------------
+    @staticmethod
+    def _normalizar_texto(texto):
+        return " ".join(str(texto or "").split())
+
+    def _validar_datos_material(self, datos):
+        if not isinstance(datos, dict):
+            return False, "No se pudieron leer los datos del material."
+
+        nombre = self._normalizar_texto(datos.get("nombre"))
+        if not nombre:
+            return False, "El nombre del material es obligatorio."
+        if len(nombre) < 2:
+            return False, "El nombre del material debe tener al menos 2 caracteres."
+        if len(nombre) > MAX_NOMBRE_MATERIAL:
+            return False, f"El nombre del material no puede exceder {MAX_NOMBRE_MATERIAL} caracteres."
+
+        categoria = str(datos.get("categoria") or "").strip()
+        if not categoria:
+            return False, "Selecciona una categoría o academia para el material."
+
+        descripcion = self._normalizar_texto(datos.get("descripcion"))
+        if len(descripcion) > MAX_DESCRIPCION_MATERIAL:
+            return (
+                False,
+                f"La descripción no puede exceder {MAX_DESCRIPCION_MATERIAL} caracteres.",
+            )
+
+        return True, {
+            "nombre": nombre,
+            "categoria": categoria,
+            "descripcion": descripcion,
+        }
+
+    @staticmethod
+    def _validar_archivo_individual(ruta):
+        if not ruta or not isinstance(ruta, str):
+            return False, "Ruta de archivo no válida."
+
+        ruta_abs = os.path.abspath(ruta)
+        if not os.path.exists(ruta_abs):
+            return False, "El archivo ya no existe en la ruta seleccionada."
+        if not os.path.isfile(ruta_abs):
+            return False, "La ruta seleccionada no corresponde a un archivo."
+
+        try:
+            tamano = os.path.getsize(ruta_abs)
+        except OSError as e:
+            return False, f"No se pudo leer el archivo ({e})."
+
+        if tamano <= 0:
+            return False, "El archivo está vacío (0 bytes)."
+        if tamano > MAX_TAMANO_ARCHIVO_BYTES:
+            return False, f"Supera el límite de {MAX_TAMANO_ARCHIVO_MB} MB."
+
+        return True, ruta_abs
+
+    def _validar_lista_archivos(self, rutas):
+        validos = []
+        errores = []
+        vistos = set()
+
+        for ruta in rutas or []:
+            ok, resultado = self._validar_archivo_individual(ruta)
+            if not ok:
+                errores.append(f"{os.path.basename(str(ruta) or 'archivo')}: {resultado}")
+                continue
+
+            clave = os.path.normcase(resultado)
+            if clave in vistos:
+                continue
+            vistos.add(clave)
+            validos.append(resultado)
+
+        return validos, errores
+
+    def _subir_archivo_a_drive(self, ruta_local, categoria):
+        drive = self._obtener_drive()
+        if drive is None:
+            return None, "No se pudo inicializar el servicio de Google Drive."
+        enlace = drive.subir_archivo(ruta_local, nombre_academia=categoria)
+        if not enlace:
+            return None, "Google Drive no devolvió un enlace válido."
+        return enlace, None
+
     def guardar_material(self):
-        datos = self.view.obtener_datos_materiales()
-        if not datos['nombre'] or not datos['enlace']:
+        if self._guardando_material:
+            return
+        self._guardando_material = True
+        try:
+            self.view.establecer_estado_materiales(ocupado=True)
+            self._procesar_guardado_material()
+        finally:
+            self._guardando_material = False
+            try:
+                if self.view.winfo_exists():
+                    self.view.establecer_estado_materiales(ocupado=False)
+            except Exception:
+                pass
+
+    def _procesar_guardado_material(self):
+        if not self.es_admin:
             messagebox.showwarning(
-                "Campos vacíos",
-                "Por favor ingresa al menos el nombre y el enlace del material."
+                "Acceso restringido",
+                "Solo el administrador puede guardar o editar materiales."
             )
             return
 
-        id_destinatario = self.mapa_academias.get(datos['categoria'])
+        datos = self.view.obtener_datos_materiales()
+        valido, res_datos = self._validar_datos_material(datos)
+        if not valido:
+            messagebox.showwarning("Validación de material", res_datos)
+            return
+
+        archivos_crudos = self.view.obtener_archivos_seleccionados()
+        archivos_validos, errores_archivo = self._validar_lista_archivos(archivos_crudos)
+
+        if errores_archivo:
+            messagebox.showwarning(
+                "Archivos no válidos",
+                "Revisa los siguientes archivos antes de guardar:\n\n"
+                + "\n".join(errores_archivo[:5]),
+            )
+            return
+
+        nombre = res_datos["nombre"]
+        categoria = res_datos["categoria"]
+        descripcion = res_datos["descripcion"]
+        id_destinatario = self.mapa_academias.get(categoria)
 
         if self.material_en_edicion is not None:
-            exito = self.model.actualizar_material(
-                id_material=self.material_en_edicion['id_material'],
-                nombre=datos['nombre'],
-                id_catalogo=self.material_en_edicion.get('id_catalogo', 1),
-                descripcion=datos['descripcion'],
-                enlace=datos['enlace'],
-                id_academia_destinatario=id_destinatario
-            )
-            titulo_exito = "Material actualizado"
-            mensaje_exito = "El material se actualizó correctamente."
-            mensaje_error = "No se pudo actualizar el material. Revisa la consola para ver el detalle."
-        else:
-            exito = self.model.crear_material(
-                datos['nombre'],
-                1,
-                datos['descripcion'],
-                datos['enlace'],
-                id_usuario=self.id_usuario,
-                id_academia_destinatario=id_destinatario
-            )
-            titulo_exito = "Éxito"
-            mensaje_exito = "Material guardado correctamente."
-            mensaje_error = "No se pudo guardar el material. Revisa la consola para ver el detalle."
+            id_material = self.material_en_edicion.get("id_material")
+            if id_material is None:
+                messagebox.showerror("Error", "No se identificó el material a editar.")
+                return
 
-        if exito:
-            messagebox.showinfo(titulo_exito, mensaje_exito)
+            enlace_anterior = self.material_en_edicion.get("enlace")
+            enlace_final = enlace_anterior
+            nuevo_enlace_subido = None
+
+            if archivos_validos:
+                enlace_principal, err_drive = self._subir_archivo_a_drive(
+                    archivos_validos[0], categoria
+                )
+                if not enlace_principal:
+                    messagebox.showerror(
+                        "Error al subir archivo",
+                        f"No se pudo subir '{os.path.basename(archivos_validos[0])}': {err_drive}",
+                    )
+                    return
+                enlace_final = enlace_principal
+                nuevo_enlace_subido = enlace_principal
+
+            descripcion_final = descripcion or (
+                self.material_en_edicion.get("descripcion") or ""
+            )
+
+            exito = self.model.actualizar_material(
+                id_material=id_material,
+                nombre=nombre,
+                id_catalogo=self.material_en_edicion.get("id_catalogo", 1),
+                descripcion=descripcion_final,
+                enlace=enlace_final,
+                id_academia_destinatario=id_destinatario,
+            )
+
+            if not exito:
+                if nuevo_enlace_subido:
+                    self._limpiar_recurso_remoto_o_local(nuevo_enlace_subido)
+                messagebox.showerror(
+                    "Error",
+                    "No se pudo actualizar el material en la base de datos.",
+                )
+                return
+
+            if nuevo_enlace_subido and enlace_anterior and enlace_anterior != nuevo_enlace_subido:
+                self._limpiar_recurso_remoto_o_local(enlace_anterior)
+
+            extras_creados = 0
+            if len(archivos_validos) > 1:
+                extras_preparados = []
+                for ruta_extra in archivos_validos[1:]:
+                    enlace_extra, err_extra = self._subir_archivo_a_drive(
+                        ruta_extra, categoria
+                    )
+                    if enlace_extra:
+                        nombre_base = os.path.splitext(os.path.basename(ruta_extra))[0]
+                        extras_preparados.append((
+                            f"{nombre} - {nombre_base}",
+                            descripcion_final or "Material disponible en Google Drive.",
+                            enlace_extra,
+                        ))
+                    else:
+                        errores_archivo.append(
+                            f"{os.path.basename(ruta_extra)}: {err_extra}"
+                        )
+                if extras_preparados:
+                    extras_creados = self.model.crear_materiales(
+                        extras_preparados,
+                        id_usuario=self.id_usuario,
+                        id_academia_destinatario=id_destinatario,
+                        id_catalogo=self.material_en_edicion.get("id_catalogo", 1),
+                    )
+
+            mensaje = "El material se actualizó correctamente."
+            if extras_creados:
+                mensaje += f"\nTambién se añadieron {extras_creados} archivo(s) adicional(es)."
+            if errores_archivo:
+                mensaje += "\n\nAlgunos archivos adicionales no se subieron:\n" + "\n".join(
+                    errores_archivo[:5]
+                )
+
+            messagebox.showinfo("Material actualizado", mensaje)
             self.material_en_edicion = None
             self.view.salir_modo_edicion_material()
             self.cargar_datos()
             self.view.ir_a_materiales()
-        else:
-            messagebox.showerror("Error", mensaje_error)
+            return
+
+        if not archivos_validos:
+            exito = self.model.crear_material(
+                nombre=nombre,
+                id_catalogo=1,
+                descripcion=descripcion,
+                enlace=None,
+                id_usuario=self.id_usuario,
+                id_academia_destinatario=id_destinatario,
+            )
+            if exito:
+                messagebox.showinfo(
+                    "Éxito",
+                    "Material guardado correctamente.",
+                )
+                self.view.salir_modo_edicion_material()
+                self.cargar_datos()
+                self.view.ir_a_materiales()
+            else:
+                messagebox.showerror(
+                    "Error",
+                    "No se pudo guardar el material en la base de datos.",
+                )
+            return
+
+        preparados = []
+        errores_subida = []
+        for idx, ruta in enumerate(archivos_validos, start=1):
+            enlace_drive, err_drive = self._subir_archivo_a_drive(ruta, categoria)
+            if not enlace_drive:
+                errores_subida.append(f"{os.path.basename(ruta)}: {err_drive}")
+                continue
+
+            if len(archivos_validos) == 1:
+                titulo_material = nombre
+            else:
+                nombre_sin_ext = os.path.splitext(os.path.basename(ruta))[0]
+                titulo_material = f"{nombre} ({idx}: {nombre_sin_ext})"[:MAX_NOMBRE_MATERIAL]
+
+            desc_material = descripcion or "Material disponible en Google Drive."
+            preparados.append((titulo_material, desc_material, enlace_drive))
+
+        if not preparados:
+            detalle = "\n".join(errores_subida[:5]) if errores_subida else "Error desconocido."
+            messagebox.showerror(
+                "Error al subir",
+                "No se pudo subir ningún archivo a Google Drive.\n\n" + detalle,
+            )
+            return
+
+        insertados = self.model.crear_materiales(
+            preparados,
+            id_usuario=self.id_usuario,
+            id_academia_destinatario=id_destinatario,
+        )
+
+        if insertados != len(preparados):
+            for _, _, enlace_subido in preparados:
+                self._limpiar_recurso_remoto_o_local(enlace_subido)
+            messagebox.showerror(
+                "Error",
+                "No se pudieron registrar los materiales en la base de datos.",
+            )
+            return
+
+        mensaje = (
+            f"Se guardó el material con {insertados} archivo"
+            f"{'s' if insertados != 1 else ''} correctamente."
+        )
+        if errores_subida:
+            mensaje += "\n\nNo se pudieron subir:\n" + "\n".join(errores_subida[:5])
+
+        messagebox.showinfo("Material guardado", mensaje)
+        self.view.salir_modo_edicion_material()
+        self.cargar_datos()
+        self.view.ir_a_materiales()
+
+    def subir_archivos(self):
+        self.guardar_material()
 
     def preparar_edicion_material(self, material):
-        """Precarga el formulario con un material existente (solo administrador)."""
         if not self.es_admin:
             messagebox.showwarning(
                 "Acceso restringido",
@@ -241,85 +497,25 @@ class AvisosMaterialesController:
         self.material_en_edicion = None
         self.view.salir_modo_edicion_material()
 
-    # ------------------------------------------------------------------
-    # Carga y eliminación de archivos
-    # ------------------------------------------------------------------
     def _obtener_drive(self):
-        """Crea el servicio de Drive solo cuando se necesita."""
         if self.drive is None:
             from models.drive_service import DriveService
 
             self.drive = DriveService()
         return self.drive
 
-    def subir_archivos(self):
-        """Copia y registra varios archivos elegidos desde cualquier carpeta."""
-        if not self.es_admin:
-            messagebox.showwarning(
-                "Acceso restringido",
-                "Solo el administrador puede subir archivos de material."
-            )
+    def _limpiar_recurso_remoto_o_local(self, enlace):
+        if not enlace:
             return
-
-        archivos = self.view.obtener_archivos_seleccionados()
-        if not archivos:
-            messagebox.showwarning(
-                "Sin archivos",
-                "Selecciona al menos un archivo antes de subirlo."
-            )
-            return
-
-        # agarra el nombre de la academia seleccionada para crear su carpeta en drive
-        categoria = self.view.combo_mat_categoria.get()
-        id_destinatario = self.mapa_academias.get(categoria)
-
-        preparados = []
-        errores = []
-        drive = self._obtener_drive()
-        for ruta in archivos:
+        if 'drive.google.com' in enlace:
             try:
-                # sube el archivo a su subcarpeta en drive y regresa el link
-                enlace_drive = drive.subir_archivo(ruta, nombre_academia=categoria)
-                if not enlace_drive:
-                    errores.append(f"{os.path.basename(ruta)}: No se pudo subir a Google Drive.")
-                    continue
-                preparados.append((os.path.basename(ruta), "Material disponible en Google Drive.", enlace_drive))
-
+                self._obtener_drive().eliminar_archivo(enlace)
             except Exception as e:
-                errores.append(f"{os.path.basename(ruta)}: {e}")
-
-        if not preparados:
-            detalle = "\n".join(errores[:5]) if errores else "No se pudo copiar ningún archivo."
-            messagebox.showerror("Error al subir", "No se pudo subir ningún archivo.\n\n" + detalle)
-            return
-
-        insertados = self.model.crear_materiales(
-            preparados,
-            id_usuario=self.id_usuario,
-            id_academia_destinatario=id_destinatario
-        )
-
-        if insertados != len(preparados):
-            # Evitar archivos huérfanos si la transacción en la BD falló.
-            for _, _, destino in preparados:
-                self._borrar_archivo_subido(destino)
-            messagebox.showerror(
-                "Error",
-                "No se pudieron registrar los archivos en la base de datos."
-            )
-            return
-
-        self.view.limpiar_archivos_seleccionados()
-        self.cargar_datos()
-        self.view.ir_a_materiales()
-
-        mensaje = f"Se subieron {insertados} archivo{'s' if insertados != 1 else ''} correctamente."
-        if errores:
-            mensaje += "\n\nNo se pudieron subir:\n" + "\n".join(errores[:5])
-        messagebox.showinfo("Archivos subidos", mensaje)
+                print(f"--> Error al limpiar archivo en Drive: {e}")
+        else:
+            self._borrar_archivo_subido(enlace)
 
     def _copiar_archivo(self, ruta_origen):
-        """Copia un archivo a la carpeta local de materiales con nombre único."""
         os.makedirs(CARPETA_ARCHIVOS, exist_ok=True)
 
         nombre_original = os.path.basename(ruta_origen)
@@ -350,7 +546,6 @@ class AvisosMaterialesController:
             return False
 
     def _borrar_archivo_subido(self, ruta):
-        """Borra únicamente archivos que viven dentro de la carpeta de materiales."""
         if not ruta or not self._esta_en_carpeta_archivos(ruta):
             return
         try:
@@ -360,7 +555,6 @@ class AvisosMaterialesController:
             print(f"--> No se pudo borrar el archivo {ruta}: {e}")
 
     def _alerta(self, tipo, titulo, mensaje):
-        """Muestra un aviso modal sobre la ventana que contiene la vista."""
         try:
             parent = self.view.winfo_toplevel()
         except Exception:
@@ -370,7 +564,6 @@ class AvisosMaterialesController:
         return tipo(titulo, mensaje, parent=parent)
 
     def eliminar_aviso(self, id_aviso):
-        """Elimina un aviso. Solo disponible para el administrador."""
         if self._eliminacion_en_curso:
             return
         self._eliminacion_en_curso = True
@@ -380,6 +573,14 @@ class AvisosMaterialesController:
                     messagebox.showwarning,
                     "Acceso restringido",
                     "Solo el administrador puede eliminar avisos.",
+                )
+                return
+
+            if id_aviso is None:
+                self._alerta(
+                    messagebox.showwarning,
+                    "Aviso no válido",
+                    "No se pudo identificar el aviso a eliminar.",
                 )
                 return
 
@@ -409,7 +610,6 @@ class AvisosMaterialesController:
             self._eliminacion_en_curso = False
 
     def eliminar_material(self, id_material):
-        """Elimina un material. Solo disponible para el administrador."""
         if self._eliminacion_en_curso:
             return
         self._eliminacion_en_curso = True
@@ -422,6 +622,14 @@ class AvisosMaterialesController:
                 )
                 return
 
+            if id_material is None:
+                self._alerta(
+                    messagebox.showwarning,
+                    "Material no válido",
+                    "No se pudo identificar el material a eliminar.",
+                )
+                return
+
             if not confirmar_eliminacion(
                 self.view,
                 "Eliminar material",
@@ -429,19 +637,13 @@ class AvisosMaterialesController:
             ):
                 return
 
-            # guarda los datos del material antes de borrarlo para tener el link
             material = self.model.obtener_material(id_material)
 
             if self.model.eliminar_material(id_material):
                 if self.material_en_edicion and self.material_en_edicion.get('id_material') == id_material:
                     self.cancelar_edicion_material()
                 if material:
-                    enlace = material.get('enlace')
-                    # si el link es de google drive tambien lo borra de ahi
-                    if enlace and 'drive.google.com' in enlace:
-                        self._obtener_drive().eliminar_archivo(enlace)
-                    else:
-                        self._borrar_archivo_subido(enlace)
+                    self._limpiar_recurso_remoto_o_local(material.get('enlace'))
                 self._alerta(
                     messagebox.showinfo,
                     "Material eliminado",
