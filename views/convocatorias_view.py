@@ -27,7 +27,6 @@ from views.palette import TEXTO_INVERSO
 from views.ui_utils import (
     COLOR_BORDE,
     COLOR_EDITAR_FONDO,
-    COLOR_ENLACE,
     COLOR_ETIQUETA_NUEVO,
     COLOR_ETIQUETA_NUEVO_TEXTO,
     COLOR_INPUT_BG,
@@ -169,21 +168,6 @@ class ConvocatoriasView(ctk.CTkFrame):
         self.hora_picker.grid(row=1, column=1, padx=(5, 0), sticky="ew")
 
         ctk.CTkLabel(
-            self.frame_form, text="DOCUMENTO OFICIAL / ACTA (OPCIONAL)",
-            font=fuente_etiqueta(9), text_color=COLOR_TEXTO_SUAVE
-        ).pack(anchor="w", padx=20, pady=(2, 0))
-        self.entry_doc_oficial = ctk.CTkEntry(
-            self.frame_form,
-            placeholder_text="Ej. Acta_Sesion_Ordinaria_Nov.pdf",
-            fg_color=self.COLOR_ENTRY_BG,
-            border_color=self.COLOR_ENTRY_BORDER,
-            text_color=self.COLOR_TEXT_INSIDE,
-            placeholder_text_color=self.COLOR_PLACEHOLDER,
-            font=fuente_dato(10)
-        )
-        self.entry_doc_oficial.pack(fill="x", padx=20, pady=(0, 4))
-
-        ctk.CTkLabel(
             self.frame_form,
             text="  Recuerda: mínimo 72 horas de anticipación.",
             image=icono("triangle-alert", 14, COLOR_SECUNDARIO),
@@ -294,7 +278,7 @@ class ConvocatoriasView(ctk.CTkFrame):
 
         self.entry_busqueda = ctk.CTkEntry(
             self.frame_filtros,
-            placeholder_text="Buscar por academia, tipo, orden o documento...",
+            placeholder_text="Buscar por academia, tipo u orden del día...",
             fg_color="white", border_color=COLOR_INPUT_BORDER,
             text_color=self.COLOR_TEXT_INSIDE,
             placeholder_text_color=self.COLOR_PLACEHOLDER,
@@ -472,7 +456,6 @@ class ConvocatoriasView(ctk.CTkFrame):
                 conv.get("academia"),
                 conv.get("tipo"),
                 conv.get("orden_dia"),
-                conv.get("documento_oficial"),
             ):
                 continue
             filtradas.append(conv)
@@ -593,17 +576,6 @@ class ConvocatoriasView(ctk.CTkFrame):
                 anchor="w",
             ).pack(anchor="w")
 
-            if conv.get("documento_oficial"):
-                ctk.CTkLabel(
-                    card,
-                    text=f"  Acta / Doc. oficial: {conv['documento_oficial']}",
-                    image=icono("file-text", 13, COLOR_ENLACE),
-                    compound="left",
-                    font=fuente_dato(10),
-                    text_color=COLOR_ENLACE,
-                    anchor="w",
-                ).pack(anchor="w", padx=12, pady=(3, 0))
-
             orden_limpio = str(conv.get("orden_dia") or "—").replace("\\n", "\n")
             ctk.CTkLabel(
                 card,
@@ -673,11 +645,6 @@ class ConvocatoriasView(ctk.CTkFrame):
         else:
             self._escribir_entry(self.entry_fecha, self.fecha_seleccionada)
             self.hora_picker.set("10:00")
-
-        self._escribir_entry(
-            self.entry_doc_oficial,
-            convocatoria.get("documento_oficial") or "",
-        )
 
         self.txt_orden_dia.delete("1.0", "end")
         self.txt_orden_dia.insert("1.0", convocatoria.get("orden_dia") or "")
@@ -843,7 +810,6 @@ class ConvocatoriasView(ctk.CTkFrame):
             "hora": hora_seleccionada,
             "fecha_hora": f"{fecha_normalizada} {hora_seleccionada}",
             "orden": self.txt_orden_dia.get("1.0", "end-1c").strip(),
-            "doc_oficial": self.entry_doc_oficial.get().strip(),
         }
 
     def limpiar_formulario(self):
@@ -852,4 +818,3 @@ class ConvocatoriasView(ctk.CTkFrame):
         self._escribir_entry(self.entry_fecha, self.fecha_seleccionada)
         self.hora_picker.set("10:00")
         self.txt_orden_dia.delete("1.0", "end")
-        self._escribir_entry(self.entry_doc_oficial, "")

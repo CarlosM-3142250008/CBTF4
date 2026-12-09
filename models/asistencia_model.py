@@ -1,3 +1,5 @@
+from datetime import date
+
 from models.database_connection import Database_connection
 
 
@@ -23,10 +25,13 @@ class AsistenciaModel:
                 c.fecha_hora_inicio
             FROM "CBTF".convocatorias c
             JOIN "CBTF".academias a ON c.id_academia = a.id_academia
-            WHERE DATE(c.fecha_hora_inicio) >= CURRENT_DATE
+            WHERE DATE(c.fecha_hora_inicio) >= %s
             ORDER BY c.fecha_hora_inicio ASC, c.id_convocatoria ASC;
         """
-        return self.db.ejecutar_consulta(query) or []
+        # La fecha se calcula en la PC: las convocatorias se guardan en hora
+        # local y la base responde en GMT. Con CURRENT_DATE, por la noche la
+        # sesión de hoy ya aparecía como si fuera de ayer.
+        return self.db.ejecutar_consulta(query, (date.today(),)) or []
 
     def existe_convocatoria_en_fecha(self, fecha, id_sesion=None):
         if not fecha:
@@ -40,8 +45,9 @@ class AsistenciaModel:
                   AND id_convocatoria = %s
                 LIMIT 1;
             """
-            if self.db.ejecutar_consulta(query, (fecha, id_sesion)):
-                return True
+            return bool(
+                self.db.ejecutar_consulta(query, (fecha, id_sesion))
+            )
 
         query_dia = """
             SELECT 1
@@ -354,22 +360,16 @@ class AsistenciaModel:
         def operacion(cursor):
             cursor.execute(
                 """
-                WITH limites AS (
-                    SELECT COALESCE(MAX(id_asistencia), 0) AS max_id
-                    FROM "CBTF".asistencias
-                )
-                SELECT l.max_id, a.id_usuario, a.id_asistencia
-                FROM limites l
-                LEFT JOIN "CBTF".asistencias a
-                    ON a.id_sesion = %s
-                   AND a.momento = %s
-                   AND a.id_usuario = ANY(%s)
-                ORDER BY a.id_asistencia;
+                SELECT id_usuario, id_asistencia
+                FROM "CBTF".asistencias
+                WHERE id_sesion = %s
+                  AND momento = %s
+                  AND id_usuario = ANY(%s)
+                ORDER BY id_asistencia;
                 """,
                 (id_sesion, momento, ids),
             )
             filas = cursor.fetchall()
-            max_id = int(filas[0]["max_id"] or 0) if filas else 0
             existentes = {}
             for fila in filas:
                 if fila["id_usuario"] is not None:
@@ -399,10 +399,8 @@ class AsistenciaModel:
                         )
                     )
                 else:
-                    max_id += 1
                     nuevos.append(
                         (
-                            max_id,
                             id_sesion,
                             id_usuario,
                             fecha,
@@ -435,20 +433,20 @@ class AsistenciaModel:
 
             if nuevos:
                 valores = ", ".join(
-                    ["(%s, %s, %s, %s, %s, %s, %s, %s)"] * len(nuevos)
+                    ["(%s, %s, %s, %s, %s, %s, %s)"] * len(nuevos)
                 )
                 params = [valor for fila in nuevos for valor in fila]
                 cursor.execute(
                     f"""
                     INSERT INTO "CBTF".asistencias (
-                        id_asistencia, id_sesion, id_usuario, fecha,
+                        id_sesion, id_usuario, fecha,
                         estatus, momento, minutos_retardo, motivo_justificacion
                     )
-                    SELECT v.id_asistencia, v.id_sesion, v.id_usuario,
+                    SELECT v.id_sesion, v.id_usuario,
                            v.fecha::date, v.estatus, v.momento,
                            v.minutos::int, v.motivo
                     FROM (VALUES {valores}) AS v(
-                        id_asistencia, id_sesion, id_usuario, fecha,
+                        id_sesion, id_usuario, fecha,
                         estatus, momento, minutos, motivo
                     );
                     """,

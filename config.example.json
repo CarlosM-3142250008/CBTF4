@@ -1,0 +1,13 @@
+{
+  "db": {
+    "host": "HOST_DE_POSTGRESQL",
+    "port": 5432,
+    "dbname": "NOMBRE_DE_LA_BASE",
+    "user": "USUARIO",
+    "password": "CONTRASEÑA",
+    "sslmode": "require"
+  },
+  "drive": {
+    "carpeta_raiz_id": "ID_DE_LA_CARPETA_DE_DRIVE"
+  }
+}

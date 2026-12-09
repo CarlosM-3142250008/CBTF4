@@ -20,8 +20,10 @@ from pathlib import Path
 
 import customtkinter as ctk
 
+from models.rutas_app import carpeta_recursos
 
-_BASE_DIR = Path(__file__).resolve().parent.parent
+
+_BASE_DIR = carpeta_recursos()
 _FUENTES_DIR = _BASE_DIR / "assets" / "fonts"
 _FR_PRIVATE = 0x10
 

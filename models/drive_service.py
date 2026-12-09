@@ -1,35 +1,30 @@
 import os
 import re
 import sys
+import tempfile
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 
+from models.app_config import obtener_drive_config
+from models.rutas_app import (
+    carpeta_datos,
+    ruta_google_credentials,
+    ruta_google_token,
+)
+
 SCOPES = ["https://www.googleapis.com/auth/drive"]
 
 
-def _resolver_base_dir():
-    if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
-        return sys._MEIPASS
-    return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-
-
-def _resolver_token_path():
-    if getattr(sys, "frozen", False):
-        carpeta_exe = os.path.dirname(os.path.abspath(sys.executable))
-        return os.path.join(carpeta_exe, "token.json")
-    return os.path.join(
-        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-        "token.json",
-    )
-
-
-BASE_DIR = _resolver_base_dir()
-CREDENTIALS_FILE = os.path.join(BASE_DIR, "credentials.json")
-TOKEN_PATH = _resolver_token_path()
-CARPETA_RAIZ_ID = "18o8xOYT658ZUJJVI9KpkIoSLJgCKBYjm"
+BASE_DIR = str(carpeta_datos())
+CREDENTIALS_FILE = str(ruta_google_credentials())
+TOKEN_PATH = str(ruta_google_token())
+CARPETA_RAIZ_ID = str(
+    obtener_drive_config().get("carpeta_raiz_id")
+    or "18o8xOYT658ZUJJVI9KpkIoSLJgCKBYjm"
+)
 
 
 class DriveService:
@@ -45,12 +40,33 @@ class DriveService:
             if creds and creds.expired and creds.refresh_token:
                 creds.refresh(Request())
             else:
+                if not os.path.exists(CREDENTIALS_FILE):
+                    raise FileNotFoundError(
+                        "No se encontró el archivo de credenciales de Google. "
+                        "Colócalo en la carpeta de datos de CBTF."
+                    )
                 flow = InstalledAppFlow.from_client_secrets_file(
                     CREDENTIALS_FILE, SCOPES
                 )
                 creds = flow.run_local_server(port=0)
-            with open(TOKEN_PATH, "w", encoding="utf-8") as token:
-                token.write(creds.to_json())
+            carpeta_datos().mkdir(parents=True, exist_ok=True)
+            descriptor, ruta_temp = tempfile.mkstemp(
+                prefix="token_", suffix=".json", dir=str(carpeta_datos())
+            )
+            try:
+                with os.fdopen(descriptor, "w", encoding="utf-8") as token:
+                    token.write(creds.to_json())
+                try:
+                    os.chmod(ruta_temp, 0o600)
+                except OSError:
+                    pass
+                os.replace(ruta_temp, TOKEN_PATH)
+            finally:
+                if os.path.exists(ruta_temp):
+                    try:
+                        os.remove(ruta_temp)
+                    except OSError:
+                        pass
 
         return build("drive", "v3", credentials=creds)
 
@@ -142,6 +158,7 @@ class DriveService:
         nombre_academia=None,
         nombre_remoto=None,
         reutilizar_si_existe=False,
+        publico=True,
     ):
         if not os.path.exists(ruta_local):
             return None
@@ -180,7 +197,7 @@ class DriveService:
             )
 
             file_id = archivo.get("id")
-            if file_id:
+            if file_id and publico:
                 try:
                     self.service.permissions().create(
                         fileId=file_id,

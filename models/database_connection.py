@@ -3,7 +3,7 @@ import threading
 
 import psycopg
 from psycopg.rows import dict_row
-from models.config import db_config
+from models.app_config import obtener_db_config
 
 
 class Database_connection:
@@ -18,7 +18,7 @@ class Database_connection:
     _lock_lectura = threading.Lock()
 
     def __init__(self):
-        self.config = db_config
+        self.config = obtener_db_config()
 
     def get_connection(self, autocommit=False):
         try:

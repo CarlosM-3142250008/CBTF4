@@ -6,11 +6,11 @@ from tkinter import messagebox
 from controllers.carga_asincrona import CargaAsincrona
 from models.avisos_materiales_model import AvisosMaterialesModel
 from models.convocatoria_model import ConvocatoriaModel
+from models.rutas_app import carpeta_archivos_materiales
 from views.dialogos import confirmar_eliminacion
 from views.ui_utils import parse_fecha
 
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CARPETA_ARCHIVOS = os.path.join(BASE_DIR, "archivos_materiales")
+CARPETA_ARCHIVOS = str(carpeta_archivos_materiales())
 
 MAX_NOMBRE_MATERIAL = 120
 MAX_DESCRIPCION_MATERIAL = 500
@@ -501,7 +501,11 @@ class AvisosMaterialesController:
         if self.drive is None:
             from models.drive_service import DriveService
 
-            self.drive = DriveService()
+            try:
+                self.drive = DriveService()
+            except Exception as error:
+                print(f"--> No se pudo inicializar Google Drive: {error}")
+                return None
         return self.drive
 
     def _limpiar_recurso_remoto_o_local(self, enlace):

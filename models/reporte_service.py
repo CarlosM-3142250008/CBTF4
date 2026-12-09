@@ -17,6 +17,7 @@ from reportlab.platypus import (
 )
 
 from models.drive_service import DriveService
+from models.rutas_app import carpeta_recursos
 
 ORDEN_MOMENTOS = (
     "Inicio de Sesión",
@@ -26,11 +27,7 @@ ORDEN_MOMENTOS = (
 
 
 def _ruta_recurso(ruta_relativa):
-    if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
-        base_path = sys._MEIPASS
-    else:
-        base_path = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    return os.path.join(base_path, ruta_relativa)
+    return os.path.join(str(carpeta_recursos()), ruta_relativa)
 
 
 class ReporteService:
@@ -39,7 +36,11 @@ class ReporteService:
 
     def _obtener_drive(self):
         if self.drive is None:
-            self.drive = DriveService()
+            try:
+                self.drive = DriveService()
+            except Exception as error:
+                print(f"--> No se pudo inicializar Google Drive: {error}")
+                return None
         return self.drive
 
     def generar_y_subir_asistencias(
@@ -72,11 +73,14 @@ class ReporteService:
         try:
             self._construir_pdf(ruta_temp, filas, etiqueta)
             drive = self._obtener_drive()
+            if drive is None:
+                return None
             enlace_drive = drive.subir_archivo(
                 ruta_temp,
                 nombre_academia=subcarpeta,
                 nombre_remoto=nombre_reporte,
                 reutilizar_si_existe=True,
+                publico=False,
             )
             if not enlace_drive:
                 return None

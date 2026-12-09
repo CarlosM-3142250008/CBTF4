@@ -121,7 +121,6 @@ class ConvocatoriasController:
                 id_academia=id_academia,
                 fecha_hora_inicio=timestamp_inicio,
                 orden_dia=datos["orden"],
-                documento_oficial=datos["doc_oficial"],
             )
             mensaje_exito = "La convocatoria se actualizó correctamente."
             titulo_exito = "Convocatoria actualizada"
@@ -132,7 +131,6 @@ class ConvocatoriasController:
                 id_academia=id_academia,
                 fecha_hora_inicio=timestamp_inicio,
                 orden_dia=datos["orden"],
-                documento_oficial=datos["doc_oficial"],
             )
             mensaje_exito = "¡Convocatoria emitida correctamente!"
             titulo_exito = "Éxito"

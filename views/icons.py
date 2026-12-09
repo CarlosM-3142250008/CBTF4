@@ -11,6 +11,7 @@ import os
 import customtkinter as ctk
 from PIL import Image
 
+from models.rutas_app import carpeta_recursos
 from views.palette import (
     ELIMINAR,
     TEXTO,
@@ -21,7 +22,7 @@ from views.palette import (
     VERDE_SALVIA,
 )
 
-BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+BASE_DIR = str(carpeta_recursos())
 ICONOS_DIR = os.path.join(BASE_DIR, "assets", "icons", "png")
 LOGO_DRIVE = os.path.join(BASE_DIR, "assets", "Google_Drive_logo.png")
 

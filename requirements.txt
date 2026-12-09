@@ -1,7 +1,8 @@
-﻿customtkinter
-Pillow
-psycopg
-psycopg-binary
-google-api-python-client
-google-auth-oauthlib
-reportlab
+﻿customtkinter==6.0.0
+Pillow==13.0.0
+psycopg==3.3.9
+psycopg-binary==3.3.9
+google-api-python-client==2.202.0
+google-auth-oauthlib==1.5.0
+cryptography==50.0.2
+reportlab==5.1.3

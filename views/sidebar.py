@@ -18,6 +18,7 @@ import tkinter
 import customtkinter as ctk
 from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter
 
+from models.rutas_app import carpeta_recursos
 from views.icons import icono
 from views.typography import (
     FAMILIA_TITULOS,
@@ -211,7 +212,7 @@ class Sidebar(ctk.CTkFrame):
     # Construcción
     # ------------------------------------------------------------------
     def _crear_logo(self):
-        self._base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+        self._base_dir = str(carpeta_recursos())
 
         # Contenedor fijo: el frame interno cambia de tamaño sin mover el
         # punto de anclaje, así el fisheye se siente estable.

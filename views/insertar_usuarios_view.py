@@ -220,7 +220,7 @@ class UsuariosView(ctk.CTkFrame):
 
         self.lbl_password_actual_titulo = ctk.CTkLabel(
             campos,
-            text="CONTRASEÑA ACTUAL",
+            text="CONTRASEÑA ACTUAL (PROTEGIDA)",
             font=fuente_etiqueta(9),
             text_color=COLOR_TEXTO_SUAVE,
         )
@@ -534,9 +534,9 @@ class UsuariosView(ctk.CTkFrame):
         self.frame_password_actual.grid()
         self.lbl_ayuda_password.grid_remove()
 
-        self.entry_password_actual.configure(state="normal", show="•")
+        self.entry_password_actual.configure(state="normal", show="")
         self.entry_password_actual.delete(0, "end")
-        self.entry_password_actual.insert(0, usuario.get("pass_hash") or "")
+        self.entry_password_actual.insert(0, "Contraseña protegida; no se puede mostrar.")
         self.entry_password_actual.configure(state="readonly")
 
     def _limpiar_password_actual(self):

@@ -1,4 +1,5 @@
 from models.database_connection import Database_connection
+from models.seguridad import crear_hash, es_hash
 
 
 class UsuarioGestionModel:
@@ -19,7 +20,7 @@ class UsuarioGestionModel:
     def obtener_todos_los_usuarios(self):
         query = """
             SELECT u.id_usuario, u.nombre, u.ape_pat, u.ape_mat, u.usuario,
-                   u.pass_hash, r.rol
+                   r.rol
             FROM "CBTF".usuarios u
             JOIN "CBTF".roles r ON u.id_rol = r.id_rol
             ORDER BY u.id_usuario DESC;
@@ -55,7 +56,9 @@ class UsuarioGestionModel:
         pat_limpio = str(ape_pat or "").strip()
         mat_limpio = str(ape_mat or "").strip()
         usuario_limpio = str(usuario or "").strip()
-        pass_limpio = str(pass_hash or "")
+        pass_limpio = str(pass_hash or "").strip()
+        if pass_limpio and not es_hash(pass_limpio):
+            pass_limpio = crear_hash(pass_limpio)
 
         if not nombre_limpio or not pat_limpio or not usuario_limpio or not pass_limpio or not id_rol:
             return False
@@ -106,6 +109,9 @@ class UsuarioGestionModel:
         pat_limpio = str(ape_pat or "").strip()
         mat_limpio = str(ape_mat or "").strip()
         usuario_limpio = str(usuario or "").strip()
+        pass_final = str(pass_hash or "").strip()
+        if pass_final and not es_hash(pass_final):
+            pass_final = crear_hash(pass_final)
 
         if not id_usuario or not nombre_limpio or not pat_limpio or not usuario_limpio or not id_rol:
             return False
@@ -127,7 +133,7 @@ class UsuarioGestionModel:
             if cursor.fetchone() is not None:
                 return False
 
-            if pass_hash:
+            if pass_final:
                 query_update = """
                     UPDATE "CBTF".usuarios
                     SET nombre = %s,
@@ -144,7 +150,7 @@ class UsuarioGestionModel:
                     mat_limpio,
                     usuario_limpio,
                     id_rol,
-                    str(pass_hash),
+                    pass_final,
                     id_usuario,
                 )
             else:

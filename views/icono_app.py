@@ -7,9 +7,10 @@ título, a las ventanas emergentes y al icono de la barra de tareas.
 
 import ctypes
 import os
-import sys
 
 from PIL import Image, ImageTk
+
+from models.rutas_app import carpeta_recursos
 
 APP_USER_MODEL_ID = "CBTF.No4.GestionAcademias"
 _TAMANO_ICONO = 256
@@ -18,9 +19,7 @@ _icono_tk = None
 
 
 def _base_dir():
-    if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
-        return sys._MEIPASS
-    return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    return str(carpeta_recursos())
 
 
 def ruta_icono_ventana(extension="ico"):

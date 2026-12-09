@@ -10,7 +10,7 @@ _CONSULTA_ACADEMIAS = """
 _CONSULTA_CONVOCATORIAS_ACTIVAS = """
     SELECT c.id_convocatoria, c.tipo_sesion AS tipo, a.nombre_academia AS academia,
            c.fecha_hora_inicio AS fecha_hora, c.fecha_publicacion,
-           c.orden_dia, c.documento_oficial
+           c.orden_dia
     FROM "CBTF".convocatorias c
     JOIN "CBTF".academias a ON c.id_academia = a.id_academia
     WHERE DATE_TRUNC('month', c.fecha_hora_inicio) >= DATE_TRUNC('month', CURRENT_DATE)
@@ -20,7 +20,7 @@ _CONSULTA_CONVOCATORIAS_ACTIVAS = """
 _CONSULTA_CONVOCATORIAS_HISTORIA = """
     SELECT c.id_convocatoria, c.tipo_sesion AS tipo, a.nombre_academia AS academia,
            c.fecha_hora_inicio AS fecha_hora, c.fecha_publicacion,
-           c.orden_dia, c.documento_oficial
+           c.orden_dia
     FROM "CBTF".convocatorias c
     JOIN "CBTF".academias a ON c.id_academia = a.id_academia
     WHERE DATE_TRUNC('month', c.fecha_hora_inicio) < DATE_TRUNC('month', CURRENT_DATE)
@@ -78,7 +78,7 @@ class ConvocatoriaModel:
         academias = [r["nombre_academia"] for r in (resultados[0] or [])]
         return academias, resultados[1] or [], resultados[2] or []
 
-    def crear_convocatoria(self, tipo_sesion, id_academia, fecha_hora_inicio, orden_dia, documento_oficial=""):
+    def crear_convocatoria(self, tipo_sesion, id_academia, fecha_hora_inicio, orden_dia):
         if not id_academia:
             return False
 
@@ -97,7 +97,7 @@ class ConvocatoriaModel:
                      orden_dia, documento_oficial, fecha_publicacion)
                 VALUES (%s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP);
                 """,
-                (next_id, tipo_sesion, id_academia, fecha_hora_inicio, orden_dia, documento_oficial),
+                (next_id, tipo_sesion, id_academia, fecha_hora_inicio, orden_dia, ""),
             )
             return True
 
@@ -110,9 +110,12 @@ class ConvocatoriaModel:
         id_academia,
         fecha_hora_inicio,
         orden_dia,
-        documento_oficial="",
     ):
-        """Actualiza una convocatoria existente conservando su fecha de publicación."""
+        """Actualiza una convocatoria existente conservando su fecha de publicación.
+
+        ``documento_oficial`` se deja intacto: el formulario ya no lo captura,
+        así que editar una convocatoria no debe borrar el valor anterior.
+        """
         if not id_academia:
             return False
 
@@ -123,8 +126,7 @@ class ConvocatoriaModel:
                 SET tipo_sesion = %s,
                     id_academia = %s,
                     fecha_hora_inicio = %s,
-                    orden_dia = %s,
-                    documento_oficial = %s
+                    orden_dia = %s
                 WHERE id_convocatoria = %s;
                 """,
                 (
@@ -132,7 +134,6 @@ class ConvocatoriaModel:
                     id_academia,
                     fecha_hora_inicio,
                     orden_dia,
-                    documento_oficial,
                     id_convocatoria,
                 ),
             )

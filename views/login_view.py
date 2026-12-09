@@ -3,6 +3,7 @@ import math
 import customtkinter as ctk
 from PIL import Image, ImageDraw, ImageOps
 
+from models.rutas_app import carpeta_recursos
 from views.icono_app import aplicar_icono_ventana, configurar_icono_proceso
 from views.icons import icono
 from views.loading_spinner import OverlayCarga
@@ -24,7 +25,7 @@ class LoginView(ctk.CTk):
 
         self.center_window(960, 560)
 
-        self.base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+        self.base_dir = str(carpeta_recursos())
         self._configurar_icono_ventana()
 
         self.COLOR_BG_RIGHT = "#0F1F17"
